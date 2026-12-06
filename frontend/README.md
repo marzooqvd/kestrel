@@ -6,6 +6,7 @@ A pnpm workspace. Every folder directly under `frontend/` is a package (`package
 | --- | --- | --- |
 | `@shop/ui` | `design-system/` | Kestrel design tokens, base styles, Svelte 5 components, `ProductLayout`. Its `src/routes` is a showcase of every component. |
 | `@shop/api` | `api/` | Contract types from `docs/contract.md` and `createApiClient`. |
+| `admin` | `admin/` | The admin dashboard, a SvelteKit SPA on :5174. `pnpm --filter admin dev` against the API on :8080; `pnpm --filter admin screenshots` drives it against contract-shaped fixtures and rewrites `admin/screenshots/*.png`. |
 
 Both packages export TypeScript and Svelte source, so there is no build step to run before an app's `dev`.
 
@@ -19,6 +20,8 @@ pnpm --filter @shop/ui screenshots  # rewrites design-system/screenshots/*.png
 ```
 
 ## Using them from an app
+
+SvelteKit 3 dropped the `$lib` alias. Apps map `#lib/*` to `./src/lib/*` with `"imports"` in `package.json` and import with the file extension: `import { api } from '#lib/api.ts'`.
 
 Add the packages to the app's `package.json`, plus `@lucide/svelte` if the app uses icons itself (pnpm doesn't expose transitive dependencies):
 

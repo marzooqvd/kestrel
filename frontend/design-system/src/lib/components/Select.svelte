@@ -68,6 +68,9 @@
 	.select[data-size='sm'] select {
 		padding-inline: var(--space-2) var(--space-6);
 	}
+	.select[data-size='sm'] .chevron {
+		right: var(--space-1-5);
+	}
 	.chevron {
 		position: absolute;
 		right: var(--space-2-5);
