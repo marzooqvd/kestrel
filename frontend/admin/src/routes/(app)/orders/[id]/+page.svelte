@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
 	import { formatDateTime } from '#lib/format.ts';
-	import { hasPendingRefund, refundableCents, refundStatuses, transitions } from '#lib/orders.ts';
+	import { hasPendingRefund, orderStatuses, refundStatuses } from '#lib/orders.ts';
 	import { errorMessage } from '#lib/resource.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import OrderStatusBadge from '#lib/components/OrderStatusBadge.svelte';
@@ -32,7 +32,6 @@
 	});
 
 	const money = (cents: number) => formatMoney(cents, order?.currency ?? 'usd');
-	const refundable = $derived(order ? refundableCents(order) : 0);
 	const pending = $derived(order ? hasPendingRefund(order) : false);
 
 	// A pending refund settles when Stripe's webhook arrives, so re-read the order until none is pending.
@@ -57,11 +56,11 @@
 	});
 
 	let refundOpen = $state(false);
-	function onrefunded(refund: Refund) {
+	async function onrefunded() {
 		if (!order) return;
-		order = { ...order, refunds: [refund, ...order.refunds] };
-		polls = 0;
 		toast.info('Refund requested', 'It shows as pending until Stripe confirms it.');
+		polls = 0;
+		await load(order.id);
 	}
 
 	let changing = $state<OrderStatus | null>(null);
@@ -111,14 +110,14 @@
 	<PageHeader title="Order #{o.number}" description="Placed {formatDateTime(o.createdAt)}" back={{ href: '/orders', label: 'Orders' }}>
 		{#snippet meta()}<OrderStatusBadge status={o.status} />{/snippet}
 		{#snippet actions()}
-			{#each transitions[o.status] as t (t.to)}
-				{#if t.danger}
-					<Button variant="secondary" onclick={() => ((statusError = null), (cancelOpen = true))}>{t.label}</Button>
+			{#each o.allowedTransitions as to (to)}
+				{#if to === 'CANCELLED'}
+					<Button variant="secondary" onclick={() => ((statusError = null), (cancelOpen = true))}>Cancel order</Button>
 				{:else}
-					<Button variant="secondary" loading={changing === t.to} onclick={() => setStatus(t.to)}>{t.label}</Button>
+					<Button variant="secondary" loading={changing === to} onclick={() => setStatus(to)}>Mark as {orderStatuses[to].label.toLowerCase()}</Button>
 				{/if}
 			{/each}
-			{#if refundable > 0}
+			{#if o.refundableCents > 0}
 				<Button onclick={() => (refundOpen = true)}><Undo2 size={16} aria-hidden="true" />Issue refund</Button>
 			{/if}
 		{/snippet}
@@ -207,7 +206,7 @@
 					{#if o.paidAt}<div><dt>Paid</dt><dd>{formatDateTime(o.paidAt)}</dd></div>{/if}
 					<div><dt>Total</dt><dd class="num">{money(o.totalCents)}</dd></div>
 					<div><dt>Refunded</dt><dd class="num">{money(o.refundedCents)}</dd></div>
-					<div><dt>Refundable</dt><dd class="num">{money(refundable)}</dd></div>
+					<div><dt>Refundable</dt><dd class="num">{money(o.refundableCents)}</dd></div>
 				</dl>
 			</Card>
 		</div>

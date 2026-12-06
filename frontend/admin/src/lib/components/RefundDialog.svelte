@@ -1,16 +1,15 @@
 <script lang="ts">
-	import type { OrderDetail, Refund } from '@shop/api';
+	import type { OrderDetail } from '@shop/api';
 	import { Alert, Button, Field, Input, Modal, Textarea, formatMoney } from '@shop/ui';
 	import { api } from '#lib/api.ts';
 	import { currencySymbol } from '#lib/format.ts';
 	import { amountText, parseAmount } from '#lib/money.ts';
-	import { refundableCents } from '#lib/orders.ts';
 	import { errorMessage } from '#lib/resource.svelte.ts';
 
-	type Props = { open: boolean; order: OrderDetail; onrefunded: (refund: Refund) => void };
+	type Props = { open: boolean; order: OrderDetail; onrefunded: () => void };
 	let { open = $bindable(), order, onrefunded }: Props = $props();
 
-	const refundable = $derived(refundableCents(order));
+	const refundable = $derived(order.refundableCents);
 	let amount = $state('');
 	let reason = $state('');
 	let error = $state<string | null>(null);
@@ -19,7 +18,7 @@
 	// Each opening starts from the full remaining amount.
 	$effect(() => {
 		if (!open) return;
-		amount = amountText(refundableCents(order), order.currency);
+		amount = amountText(order.refundableCents, order.currency);
 		reason = '';
 		error = null;
 	});
@@ -36,9 +35,9 @@
 		busy = true;
 		error = null;
 		try {
-			const refund = await api.admin.orders.refund(order.id, { amountCents: cents, reason: reason.trim() || null });
+			await api.admin.orders.refund(order.id, { amountCents: cents, reason: reason.trim() || null });
 			open = false;
-			onrefunded(refund);
+			onrefunded();
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {

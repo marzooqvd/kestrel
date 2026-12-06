@@ -147,6 +147,15 @@ function detail(summary, items, refunds = []) {
 		customer: { id: customer.id, email: customer.email, firstName: customer.firstName, lastName: customer.lastName }
 	};
 }
+const refundableStatuses = ['PAID', 'SHIPPED', 'DELIVERED', 'PARTIALLY_REFUNDED'];
+const manualMoves = { PENDING_PAYMENT: ['CANCELLED'], PAID: ['SHIPPED'], SHIPPED: ['DELIVERED'] };
+const withRules = (o) => ({
+	...o,
+	refundableCents: refundableStatuses.includes(o.status)
+		? o.totalCents - o.refundedCents - o.refunds.filter((r) => r.status === 'PENDING').reduce((s, r) => s + r.amountCents, 0)
+		: 0,
+	allowedTransitions: manualMoves[o.status] ?? []
+});
 const line = (p, quantity) => ({ productId: p.id, productName: p.name, imageUrl: p.imageUrl, unitPriceCents: p.priceCents, quantity });
 const details = Object.fromEntries(
 	orders.map((o, i) => {
@@ -279,7 +288,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 			if (!order) return json(problem(404, 'Not Found', 'No such order', 6001), 404);
 			if (m[2] === '/status') {
 				order.status = body.status;
-				return json(order);
+				return json(withRules(order));
 			}
 			if (m[2] === '/refunds') {
 				const refund = { id: `r-${Date.now()}`, amountCents: body.amountCents, status: 'PENDING', reason: body.reason, createdAt: new Date().toISOString() };
@@ -297,7 +306,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 					order.status = order.refundedCents >= order.totalCents ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
 				}
 			}
-			return json(order);
+			return json(withRules(order));
 		}
 		if (path === '/admin/users' && method === 'GET') {
 			const term = (q.get('q') ?? '').toLowerCase();

@@ -159,6 +159,8 @@ export type OrderDetail = OrderSummary & {
 	paidAt: string | null;
 	refunds: Refund[];
 	customer: { id: string; email: string; firstName: string; lastName: string };
+	refundableCents: number;
+	allowedTransitions: OrderStatus[];
 };
 export type AdminOrderQuery = PageQuery & { status?: OrderStatus; q?: string };
 export type CheckoutSession = { orderId: string; checkoutUrl: string };
