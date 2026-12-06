@@ -23,11 +23,15 @@ const cookware = cat('c-cookware', 'Cookware', 1, 'c-kitchen', 2);
 const lighting = cat('c-lighting', 'Lighting', 0, 'c-home', 2);
 const decor = cat('c-decor', 'Decor', 1, 'c-home', 2);
 const linens = cat('c-linens', 'Linens', 0, 'c-table', 2);
-const kitchen = cat('c-kitchen', 'Kitchen', 0, null, 0, [serveware, cookware]);
-const home = cat('c-home', 'Home', 1, null, 0, [lighting, decor]);
-const table = cat('c-table', 'Table', 2, null, 0, [linens]);
+const kitchen = cat('c-kitchen', 'Kitchen', 0, null, 8, [serveware, cookware]);
+const home = cat('c-home', 'Home', 1, null, 4, [lighting, decor]);
+const table = cat('c-table', 'Table', 2, null, 2, [linens]);
 const gifts = cat('c-gifts', 'Gift cards', 3, null, 0);
 kitchen.description = 'Pieces for cooking and serving, thrown and turned by small studios.';
+kitchen.imageUrl = img('pitcher-terracotta');
+home.imageUrl = img('vase-rust');
+serveware.imageUrl = img('bowl-oat');
+lighting.imageUrl = img('candle-amber');
 const categories = [kitchen, home, table, gifts];
 const parentOf = { 'c-serveware': kitchen, 'c-cookware': kitchen, 'c-lighting': home, 'c-decor': home, 'c-linens': table };
 
@@ -244,7 +248,17 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 			}
 		}
 		if (path === '/admin/uploads') return json({ url: img('vase-rust') }, 201);
+		if (path === '/admin/categories' && method === 'POST') return json({ ...cat(`c-${Date.now()}`, body.name, body.position, body.parentId), ...body }, 201);
 		if (path === '/admin/categories' || path === '/categories') return json(categories);
+		if ((m = path.match(/^\/admin\/categories\/([^/]+)$/))) {
+			const found = categories.flatMap((c) => [c, ...c.children]).find((c) => c.id === m[1]);
+			if (method === 'PUT') return json({ ...found, ...body });
+			if (method === 'DELETE') {
+				if (found.children.length || found.productCount)
+					return json(problem(409, 'Conflict', `“${found.name}” still has ${found.children.length ? 'subcategories' : 'products'}. Move or delete them first.`, 4004), 409);
+				return route.fulfill({ status: 204 });
+			}
+		}
 		if (path === '/admin/settings/product-layout') {
 			if (method === 'PUT') layout = body;
 			return json(layout);
@@ -292,6 +306,11 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 				(u) => (!role || u.role === role) && (!term || `${u.firstName} ${u.lastName} ${u.email}`.toLowerCase().includes(term))
 			);
 			return json(page(list, q));
+		}
+		if (path === '/admin/users' && method === 'POST') {
+			const created = user(`u-${Date.now()}`, body.firstName, body.lastName, body.email, body.role, 0);
+			state.users.unshift(created);
+			return json(created, 201);
 		}
 		if ((m = path.match(/^\/admin\/users\/([^/]+)$/)) && method === 'PATCH') {
 			const target = state.users.find((u) => u.id === m[1]);

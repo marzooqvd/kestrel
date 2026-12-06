@@ -2,6 +2,7 @@
 	import type { Category } from '@shop/api';
 	import { Card, Field, Input, Select, Switch, Textarea } from '@shop/ui';
 	import { categoryOptions } from '#lib/categories.ts';
+	import { currencySymbol } from '#lib/format.ts';
 	import { currencies, type ProductDraft } from '#lib/product-form.ts';
 	import AttributesField from './AttributesField.svelte';
 	import ImagesField from './ImagesField.svelte';
@@ -13,12 +14,6 @@
 		errors: Record<string, string>;
 	};
 	let { draft = $bindable(), categories, errors }: Props = $props();
-
-	const symbol = $derived(
-		new Intl.NumberFormat('en-US', { style: 'currency', currency: draft.currency.toUpperCase() })
-			.formatToParts(0)
-			.find((part) => part.type === 'currency')?.value
-	);
 </script>
 
 <div class="form">
@@ -57,7 +52,7 @@
 				<div class="price">
 					<Field label="Price" required error={errors.priceCents}>
 						<Input bind:value={draft.price} inputmode="decimal" placeholder="0.00">
-							{#snippet leading()}{symbol}{/snippet}
+							{#snippet leading()}{currencySymbol(draft.currency)}{/snippet}
 						</Input>
 					</Field>
 					<Field label="Currency" error={errors.currency}>

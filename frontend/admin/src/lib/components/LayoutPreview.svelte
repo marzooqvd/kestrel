@@ -41,12 +41,20 @@
 	$effect(() => {
 		void JSON.stringify(layout);
 		void device;
-		for (const el of frame?.querySelectorAll<HTMLElement>('[data-block-id]') ?? []) {
+		if (!frame) return;
+		for (const el of frame.querySelectorAll<HTMLElement>('[data-block-id]')) {
 			const selected = el.dataset.blockId === selectedId;
 			el.toggleAttribute('data-selected', selected);
-			if (selected) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+			if (selected) reveal(frame, el);
 		}
 	});
+
+	/** Scrolls the frame, and only the frame, so a selected block below the fold comes into view. */
+	function reveal(container: HTMLElement, el: HTMLElement) {
+		const box = container.getBoundingClientRect();
+		const r = el.getBoundingClientRect();
+		if (r.top < box.top || r.bottom > box.bottom) container.scrollBy({ top: r.top - box.top - 24, behavior: 'smooth' });
+	}
 </script>
 
 <section class="preview" aria-label="Live preview">

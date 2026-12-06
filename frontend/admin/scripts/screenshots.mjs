@@ -58,8 +58,26 @@ const shots = [
 			await page.getByRole('button', { name: 'Customize for this product' }).click();
 		}
 	},
-	{ name: 'layout', run: (page) => page.goto(`${base}/layout`) },
+	{
+		name: 'layout',
+		run: async (page) => {
+			// Adding a block selects it, which opens its settings and outlines it in the preview.
+			await page.goto(`${base}/layout`);
+			await page.getByRole('button', { name: 'Rich text' }).click();
+		}
+	},
 	{ name: 'categories', run: (page) => page.goto(`${base}/categories`) },
+	{
+		name: 'categories-delete-blocked',
+		desktopOnly: true,
+		modal: true,
+		run: async (page) => {
+			await page.goto(`${base}/categories`);
+			await page.getByRole('button', { name: 'Delete Kitchen' }).click();
+			await page.getByRole('button', { name: 'Delete category' }).click();
+			await page.getByText('still has subcategories').waitFor();
+		}
+	},
 	{ name: 'orders', run: (page) => page.goto(`${base}/orders`) },
 	{ name: 'order-detail', run: (page) => page.goto(`${base}/orders/o-1041`) },
 	{
@@ -69,6 +87,18 @@ const shots = [
 			await page.goto(`${base}/orders/o-1037`);
 			await page.getByRole('button', { name: 'Issue refund' }).click();
 			await page.getByRole('dialog').waitFor();
+		}
+	},
+	{
+		name: 'order-refund-pending',
+		desktopOnly: true,
+		run: async (page) => {
+			await page.goto(`${base}/orders/o-1041`);
+			await page.getByRole('button', { name: 'Issue refund' }).click();
+			await page.getByLabel('Amount').fill('24');
+			await page.getByLabel('Reason').fill('Mug arrived chipped');
+			await page.getByRole('button', { name: 'Refund $24.00' }).click();
+			await page.getByText('Waiting for Stripe to confirm').waitFor();
 		}
 	},
 	{ name: 'users', run: (page) => page.goto(`${base}/users`) }
