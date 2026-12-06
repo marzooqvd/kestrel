@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: "demo"
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    validate-migration-naming: true
+
+app:
+  jwt:
+    access-token-secret: ${JWT_ACCESS_SECRET}
+    refresh-token-secret: ${JWT_REFRESH_SECRET}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:7d}

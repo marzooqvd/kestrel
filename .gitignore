@@ -1,0 +1,12 @@
+.env
+.env.*
+!.example.env
+.DS_Store
+node_modules/
+.svelte-kit/
+build/
+dist/
+.idea/
+.vscode/
+decisions.tsv
+.audit/
