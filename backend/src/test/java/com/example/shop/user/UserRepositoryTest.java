@@ -39,14 +39,14 @@ import jakarta.persistence.EntityManager;
 @Import({ TestcontainersConfiguration.class, JpaConfig.class })
 class UserRepositoryTest {
 
-    // Field injection: fine in tests, avoid it in application code (use
-    // constructors there).
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final EntityManager entityManager;
 
-    // Low-level JPA handle, used here to flush, clear the cache, and run raw SQL.
     @Autowired
-    private EntityManager entityManager;
+    UserRepositoryTest(UserRepository userRepository, EntityManager entityManager) {
+        this.userRepository = userRepository;
+        this.entityManager = entityManager;
+    }
 
     @Test
     @DisplayName("save() generates a UUID and fills the audit timestamps")
