@@ -9,9 +9,13 @@ import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
 import com.stripe.StripeClient;
+import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.StripeException;
+import com.stripe.model.PaymentMethod;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.CustomerCreateParams;
+import com.stripe.param.CustomerPaymentMethodListParams;
+import com.stripe.param.SetupIntentCreateParams;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.RefundListParams;
 import com.stripe.param.checkout.SessionCreateParams;
@@ -61,6 +65,44 @@ public class StripePaymentGateway implements PaymentGateway {
                 .setEmail(email).setName(name).putMetadata("userId", userId.toString()).build();
         // The idempotency key turns two racing first checkouts into one Stripe customer.
         return call("create customer", () -> stripe.v1().customers().create(params, idempotent("customer-" + userId)).getId());
+    }
+
+    @Override
+    public List<SavedCard> listCards(String customerId) {
+        CustomerPaymentMethodListParams params = CustomerPaymentMethodListParams.builder()
+                .setType(CustomerPaymentMethodListParams.Type.CARD).setLimit(100L).build();
+        return call("list cards", () -> stripe.v1().customers().paymentMethods().list(customerId, params).getData()).stream()
+                .map(pm -> new SavedCard(pm.getId(), pm.getCard().getBrand(), pm.getCard().getLast4(),
+                        pm.getCard().getExpMonth(), pm.getCard().getExpYear()))
+                .toList();
+    }
+
+    @Override
+    public String createSetupIntent(String customerId) {
+        SetupIntentCreateParams params = SetupIntentCreateParams.builder()
+                .setCustomer(customerId)
+                .addAllowedPaymentMethodType(SetupIntentCreateParams.AllowedPaymentMethodType.CARD)
+                .setUsage(SetupIntentCreateParams.Usage.OFF_SESSION)
+                .build();
+        return call("create setup intent", () -> stripe.v1().setupIntents().create(params).getClientSecret());
+    }
+
+    @Override
+    public boolean detachCard(String customerId, String paymentMethodId) {
+        PaymentMethod pm;
+        try {
+            pm = stripe.v1().paymentMethods().retrieve(paymentMethodId);
+        } catch (InvalidRequestException e) {
+            return false; // no such payment method
+        } catch (StripeException e) {
+            log.error("Stripe retrieve payment method failed: {} (request {})", e.getMessage(), e.getRequestId());
+            throw new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR);
+        }
+        if (!customerId.equals(pm.getCustomer())) {
+            return false;
+        }
+        call("detach card", () -> stripe.v1().paymentMethods().detach(paymentMethodId));
+        return true;
     }
 
     @Override

@@ -11,8 +11,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.example.shop.catalog.CatalogDtos.AdminProduct;
 import com.example.shop.catalog.CatalogDtos.AdminProductQuery;
@@ -20,6 +22,7 @@ import com.example.shop.catalog.CatalogDtos.CategoryInput;
 import com.example.shop.catalog.CatalogDtos.CategoryResponse;
 import com.example.shop.catalog.CatalogDtos.ProductInput;
 import com.example.shop.common.web.PageResponse;
+import com.example.shop.storage.StorageService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +34,7 @@ public class AdminCatalogController {
     private final ProductService productService;
     private final CategoryService categoryService;
     private final LayoutService layoutService;
+    private final StorageService storage;
 
     @GetMapping("/products")
     public PageResponse<AdminProduct> products(AdminProductQuery query) {
@@ -57,6 +61,14 @@ public class AdminCatalogController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProduct(@PathVariable UUID id) {
         productService.delete(id);
+    }
+
+    public record UploadResponse(String url) {
+    }
+
+    @PostMapping("/uploads")
+    public UploadResponse upload(@RequestParam("file") MultipartFile file) {
+        return new UploadResponse(storage.publicUrl(storage.putPublicImage("products", file)));
     }
 
     @GetMapping("/categories")

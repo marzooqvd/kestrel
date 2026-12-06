@@ -1,8 +1,10 @@
 package com.example.shop.order;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -34,6 +36,11 @@ public class OrderService {
     public PageResponse<OrderSummary> list(UUID userId, Integer page, Integer size) {
         var result = orders.findByCustomerId(userId, PageResponse.pageable(page, size, 20, NEWEST));
         return PageResponse.of(result, list -> list.stream().map(OrderSummary::of).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderDetail> allDetails(UUID userId) {
+        return orders.findByCustomerId(userId, Pageable.unpaged(NEWEST)).map(OrderDetail::of).getContent();
     }
 
     @Transactional(readOnly = true)

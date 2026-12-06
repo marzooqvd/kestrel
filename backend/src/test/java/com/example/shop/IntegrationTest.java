@@ -20,7 +20,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 import com.example.shop.catalog.Category;
 import com.example.shop.catalog.CategoryRepository;
@@ -36,7 +36,7 @@ import com.stripe.net.Webhook;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, FakePaymentGateway.class })
+@Import({ TestcontainersConfiguration.class, LocalStackConfiguration.class, FakePaymentGateway.class })
 public abstract class IntegrationTest {
     protected static final String PASSWORD = "Password123!";
 
@@ -62,7 +62,7 @@ public abstract class IntegrationTest {
     private PasswordEncoder passwordEncoder;
 
     protected record Login(UUID userId, String email, String accessToken, String refreshToken) {
-        public MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder request) {
+        public <B extends AbstractMockHttpServletRequestBuilder<B>> B auth(B request) {
             return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
         }
     }

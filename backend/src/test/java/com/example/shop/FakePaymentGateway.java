@@ -19,6 +19,7 @@ public class FakePaymentGateway implements PaymentGateway {
     public final List<String> expiredSessions = new CopyOnWriteArrayList<>();
     public final List<CreatedRefund> createdRefunds = new CopyOnWriteArrayList<>();
     public final Map<String, List<RefundState>> refundsByCharge = new ConcurrentHashMap<>();
+    public final Map<String, List<SavedCard>> cardsByCustomer = new ConcurrentHashMap<>();
     public volatile boolean failCheckout;
     public volatile boolean failRefund;
 
@@ -28,6 +29,26 @@ public class FakePaymentGateway implements PaymentGateway {
     @Override
     public String createCustomer(UUID userId, String email, String name) {
         return "cus_" + userId.toString().replace("-", "").substring(0, 14);
+    }
+
+    @Override
+    public List<SavedCard> listCards(String customerId) {
+        return List.copyOf(cardsByCustomer.getOrDefault(customerId, List.of()));
+    }
+
+    @Override
+    public String createSetupIntent(String customerId) {
+        return "seti_" + customerId + "_secret_test";
+    }
+
+    @Override
+    public boolean detachCard(String customerId, String paymentMethodId) {
+        List<SavedCard> cards = cardsByCustomer.getOrDefault(customerId, List.of());
+        boolean owned = cards.stream().anyMatch(c -> c.id().equals(paymentMethodId));
+        if (owned) {
+            cardsByCustomer.put(customerId, cards.stream().filter(c -> !c.id().equals(paymentMethodId)).toList());
+        }
+        return owned;
     }
 
     @Override
