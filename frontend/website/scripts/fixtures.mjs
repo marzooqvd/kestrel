@@ -44,6 +44,7 @@ export const products = rows.map(([name, priceCents, stock, image, category, sub
 	priceCents,
 	currency: 'usd',
 	stock,
+	lowStock: stock > 0 && stock <= 5,
 	imageUrl: img(image),
 	category,
 	subcategory,

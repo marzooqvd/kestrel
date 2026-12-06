@@ -12,6 +12,7 @@ function productWith(blocks: unknown[]): ProductDetail {
 		priceCents: 6800,
 		currency: 'usd',
 		stock: 4,
+		lowStock: true,
 		imageUrl: null,
 		category: { id: 'c1', name: 'Kitchen', slug: 'kitchen' },
 		subcategory: null,

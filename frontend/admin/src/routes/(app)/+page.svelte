@@ -75,7 +75,7 @@
 			{#if s.lowStock.length}
 				<ul class="stock" role="list">
 					{#each s.lowStock as product (product.id)}
-						{@const stock = stockStatus(product.stock)}
+						{@const stock = stockStatus(product)}
 						<li>
 							<ProductImage src={product.imageUrl} alt="" ratio="1" class="thumb" />
 							<a class="row-link name" href="/products/{product.id}">{product.name}</a>

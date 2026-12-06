@@ -14,7 +14,7 @@
 	};
 
 	let { product, href, loading = 'lazy', class: className }: Props = $props();
-	const stock = $derived(stockStatus(product.stock));
+	const stock = $derived(stockStatus(product));
 </script>
 
 <svelte:element this={href ? 'a' : 'div'} {href} class={['card', { link: !!href }, className]}>

@@ -8,13 +8,14 @@ type CartStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 const STORAGE_KEY = 'kestrel.cart';
 
 /** Narrows a ProductDetail to the summary fields, so localStorage doesn't hold layouts and descriptions. */
-const summary = ({ id, slug, name, priceCents, currency, stock, imageUrl, category, subcategory }: ProductSummary) => ({
+const summary = ({ id, slug, name, priceCents, currency, stock, lowStock, imageUrl, category, subcategory }: ProductSummary) => ({
 	id,
 	slug,
 	name,
 	priceCents,
 	currency,
 	stock,
+	lowStock,
 	imageUrl,
 	category,
 	subcategory

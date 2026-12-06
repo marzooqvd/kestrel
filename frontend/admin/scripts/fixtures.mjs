@@ -63,6 +63,7 @@ function product(name, priceCents, stock, sub, images, extra = {}) {
 		priceCents,
 		currency: 'usd',
 		stock,
+		lowStock: stock > 0 && stock <= 5,
 		imageUrl: images[0] ? img(images[0]) : null,
 		category: ref(parent),
 		subcategory: ref(sub),
@@ -252,6 +253,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 			if (method === 'PUT') {
 				const next = { ...state.products[index], ...body, updatedAt: new Date().toISOString() };
 				next.layout = body.layoutOverride ?? layout;
+				next.lowStock = next.stock > 0 && next.stock <= 5;
 				state.products[index] = next;
 				return json(next);
 			}

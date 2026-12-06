@@ -44,7 +44,6 @@
 			description: draft.description,
 			priceCents: parseAmount(draft.price, draft.currency) ?? product.priceCents,
 			currency: draft.currency,
-			stock: Number(draft.stock) || 0,
 			images: draft.images,
 			imageUrl: draft.images[0] ?? null,
 			attributes: Object.fromEntries(draft.attributes.filter((a) => a.key.trim()).map((a) => [a.key, a.value]))

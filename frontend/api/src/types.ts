@@ -58,6 +58,7 @@ export type ProductSummary = {
 	priceCents: number;
 	currency: string;
 	stock: number;
+	lowStock: boolean;
 	imageUrl: string | null;
 	category: CategoryRef;
 	subcategory: CategoryRef | null;

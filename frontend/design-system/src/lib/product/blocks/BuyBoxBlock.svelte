@@ -12,7 +12,7 @@
 	let quantity = $state(1);
 	let adding = $state(false);
 	const product = $derived(ctx.product);
-	const stock = $derived(stockStatus(product.stock));
+	const stock = $derived(stockStatus(product));
 	const soldOut = $derived(product.stock <= 0);
 
 	async function addToCart() {
