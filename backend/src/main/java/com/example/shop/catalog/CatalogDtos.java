@@ -38,8 +38,8 @@ public final class CatalogDtos {
     }
 
     public record ProductSummary(
-            UUID id, String slug, String name, long priceCents, String currency, int stock, String imageUrl,
-            CategoryRef category, CategoryRef subcategory) {
+            UUID id, String slug, String name, long priceCents, String currency, int stock, boolean lowStock,
+            String imageUrl, CategoryRef category, CategoryRef subcategory) {
     }
 
     public record ProductDetail(

@@ -33,7 +33,8 @@ public final class OrderDtos {
 
     public record OrderDetail(
             @JsonUnwrapped OrderSummary summary, List<Item> items, long subtotalCents, long refundedCents,
-            Address shippingAddress, Instant paidAt, List<RefundResponse> refunds, CustomerRef customer) {
+            Address shippingAddress, Instant paidAt, List<RefundResponse> refunds, CustomerRef customer, long refundableCents,
+            List<OrderStatus> allowedTransitions) {
         public static OrderDetail of(Order o) {
             Customer c = o.getCustomer();
             return new OrderDetail(OrderSummary.of(o),
@@ -41,7 +42,8 @@ public final class OrderDtos {
                             i.getUnitPriceCents(), i.getQuantity())).toList(),
                     o.getSubtotalCents(), o.getRefundedCents(), o.getShippingAddress(), o.getPaidAt(),
                     o.getRefunds().stream().map(RefundResponse::of).toList(),
-                    new CustomerRef(c.getId(), c.getEmail(), c.getFirstName(), c.getLastName()));
+                    new CustomerRef(c.getId(), c.getEmail(), c.getFirstName(), c.getLastName()),
+                    o.refundableCents(), o.getStatus().manualTransitions());
         }
     }
 

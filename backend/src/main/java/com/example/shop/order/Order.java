@@ -130,13 +130,19 @@ public class Order {
         status = target;
     }
 
-    /** Pending refunds count against the balance so two quick requests can't refund more than was paid. */
+    public long refundableCents() {
+        if (!status.isRefundable() || stripePaymentIntentId == null) {
+            return 0;
+        }
+        long pending = refunds.stream().filter(r -> r.getStatus() == Refund.Status.PENDING).mapToLong(Refund::getAmountCents).sum();
+        return totalCents - refundedCents - pending;
+    }
+
     Refund requestRefund(long amountCents, String reason, UUID requestedBy) {
         if (!status.isRefundable() || stripePaymentIntentId == null) {
             throw new AppException(ErrorCode.REFUND_NOT_ALLOWED, "A " + status + " order can't be refunded");
         }
-        long pending = refunds.stream().filter(r -> r.getStatus() == Refund.Status.PENDING).mapToLong(Refund::getAmountCents).sum();
-        long available = totalCents - refundedCents - pending;
+        long available = refundableCents();
         if (amountCents > available) {
             throw new AppException(ErrorCode.REFUND_NOT_ALLOWED, "At most " + available + " can be refunded");
         }

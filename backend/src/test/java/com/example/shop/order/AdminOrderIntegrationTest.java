@@ -209,6 +209,29 @@ class AdminOrderIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void orderDetailCarriesWhatIsRefundableAndWhereStaffMayMoveIt() throws Exception {
+        UUID orderId = paidOrder(customer, newProduct(2_000, 5), newProduct(3_000, 5));
+        addToCart(customer, newProduct(700, 5), 1);
+        UUID pending = checkout(customer);
+        order(pending).andExpect(jsonPath("$.refundableCents").value(0))
+                .andExpect(jsonPath("$.allowedTransitions").value(contains("CANCELLED")));
+
+        order(orderId).andExpect(jsonPath("$.refundableCents").value(5_000))
+                .andExpect(jsonPath("$.allowedTransitions").value(contains("SHIPPED")));
+
+        UUID first = refundId(refund(orderId, 1_500));
+        order(orderId).andExpect(jsonPath("$.refundableCents").value(3_500));
+        stripeEvent("evt_" + UUID.randomUUID(), "refund.updated",
+                refundObject(stripe.refundFor(first).stripeRefundId(), first, "succeeded")).andExpect(status().isOk());
+        refund(orderId, 1_000);
+        mvc.perform(customer.auth(get("/orders/{id}", orderId))).andExpect(jsonPath("$.refundableCents").value(2_500));
+
+        setStatus(orderId, "CANCELLED").andExpect(status().isConflict());
+        order(orderId).andExpect(jsonPath("$.status").value("PARTIALLY_REFUNDED"))
+                .andExpect(jsonPath("$.allowedTransitions").isEmpty());
+    }
+
+    @Test
     void unpaidOrdersCannotBeRefunded() throws Exception {
         addToCart(customer, newProduct(900, 5), 1);
         UUID pending = checkout(customer);

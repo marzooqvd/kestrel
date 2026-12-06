@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.shop.catalog.CatalogDtos.ProductSummary;
+import com.example.shop.catalog.Product;
 import com.example.shop.catalog.ProductRepository;
 import com.example.shop.catalog.ProductService;
 import com.example.shop.order.OrderDtos.OrderSummary;
@@ -21,8 +22,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class StatsService {
-    private static final int LOW_STOCK = 5;
-
     private final JdbcClient jdbc;
     private final OrderRepository orders;
     private final ProductRepository products;
@@ -57,7 +56,7 @@ public class StatsService {
         List<OrderSummary> recent = orders.findAll(PageRequest.of(0, 8, Sort.by(Sort.Order.desc("createdAt"))))
                 .map(OrderSummary::of).getContent();
         List<ProductSummary> lowStock = productService.summaries(
-                products.findByActiveTrueAndStockLessThanEqualOrderByStockAscNameAsc(LOW_STOCK));
+                products.findByActiveTrueAndStockLessThanEqualOrderByStockAscNameAsc(Product.LOW_STOCK_THRESHOLD));
         return new Stats(revenue, ordersCount, paidCount, customers, byDay, recent, lowStock);
     }
 }

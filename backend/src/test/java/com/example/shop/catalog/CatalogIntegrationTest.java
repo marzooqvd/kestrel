@@ -194,6 +194,15 @@ class CatalogIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void lowStockMeansOneToFiveLeft() throws Exception {
+        for (int stock : new int[] { 0, 1, 5, 6 }) {
+            mvc.perform(get("/products/{slug}", newProduct(1_000, stock).getSlug()))
+                    .andExpect(jsonPath("$.stock").value(stock))
+                    .andExpect(jsonPath("$.lowStock").value(stock == 1 || stock == 5));
+        }
+    }
+
+    @Test
     void productsArePricedInTheStoreCurrencyOnly() throws Exception {
         Cat top = category(unique("Toys"), null, 0);
         String euroKite = productJson(unique("Kite"), 1_500, 2, top.id(), true, "Flies").replace("\"usd\"", "\"eur\"");

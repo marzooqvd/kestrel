@@ -145,7 +145,7 @@ public class ProductService {
         Category category = index.get(p.getCategoryId());
         Category top = category.getParentId() == null ? category : index.get(category.getParentId());
         return new ProductSummary(p.getId(), p.getSlug(), p.getName(), p.getPriceCents(), p.getCurrency(), p.getStock(),
-                p.firstImage(), CategoryRef.of(top), top == category ? null : CategoryRef.of(category));
+                p.isLowStock(), p.firstImage(), CategoryRef.of(top), top == category ? null : CategoryRef.of(category));
     }
 
     private ProductDetail detail(Product p, Map<UUID, Category> index) {

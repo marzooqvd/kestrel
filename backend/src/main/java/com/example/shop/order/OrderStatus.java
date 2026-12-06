@@ -1,6 +1,8 @@
 package com.example.shop.order;
 
+import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -22,6 +24,10 @@ public enum OrderStatus {
 
     public boolean canMoveManuallyTo(OrderStatus target) {
         return MANUAL.getOrDefault(this, Set.of()).contains(target);
+    }
+
+    public List<OrderStatus> manualTransitions() {
+        return Arrays.stream(values()).filter(this::canMoveManuallyTo).toList();
     }
 
     public boolean isRefundable() {
