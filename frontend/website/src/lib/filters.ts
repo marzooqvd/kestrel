@@ -1,4 +1,4 @@
-import type { ProductQuery, ProductSort } from '@shop/api';
+import { STORE_CURRENCY, type ProductQuery, type ProductSort } from '@shop/api';
 import { minorDigits } from '@shop/ui/format';
 
 /**
@@ -75,8 +75,6 @@ export function withFilters(filters: CatalogFilters, patch: Partial<CatalogFilte
 }
 
 export const hasNarrowing = (f: CatalogFilters) => !!f.q || f.minPrice !== null || f.maxPrice !== null || f.inStock;
-
-export const STORE_CURRENCY = 'usd';
 
 const toMinor = (units: number | null) => (units === null ? undefined : Math.round(units * 10 ** minorDigits(STORE_CURRENCY)));
 

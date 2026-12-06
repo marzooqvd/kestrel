@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { Category } from '@shop/api';
+	import { STORE_CURRENCY, type Category } from '@shop/api';
 	import { Card, Field, Input, Select, Switch, Textarea } from '@shop/ui';
 	import { categoryOptions } from '#lib/categories.ts';
 	import { currencySymbol } from '#lib/format.ts';
-	import { currencies, type ProductDraft } from '#lib/product-form.ts';
+	import type { ProductDraft } from '#lib/product-form.ts';
 	import AttributesField from './AttributesField.svelte';
 	import ImagesField from './ImagesField.svelte';
 
@@ -49,16 +49,12 @@
 
 		<Card title="Pricing and stock">
 			<div class="fields">
-				<div class="price">
-					<Field label="Price" required error={errors.priceCents}>
-						<Input bind:value={draft.price} inputmode="decimal" placeholder="0.00">
-							{#snippet leading()}{currencySymbol(draft.currency)}{/snippet}
-						</Input>
-					</Field>
-					<Field label="Currency" error={errors.currency}>
-						<Select bind:value={draft.currency} options={currencies} />
-					</Field>
-				</div>
+				<Field label="Price" required error={errors.priceCents ?? errors.currency}>
+					<Input bind:value={draft.price} inputmode="decimal" placeholder="0.00">
+						{#snippet leading()}{currencySymbol(STORE_CURRENCY)}{/snippet}
+						{#snippet trailing()}{STORE_CURRENCY.toUpperCase()}{/snippet}
+					</Input>
+				</Field>
 				<Field label="Stock" required error={errors.stock}>
 					<Input bind:value={draft.stock} inputmode="numeric" />
 				</Field>
@@ -93,11 +89,6 @@
 	.fields {
 		display: grid;
 		gap: var(--space-5);
-	}
-	.price {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 6.5rem;
-		gap: var(--space-3);
 	}
 	.hint {
 		margin-top: var(--space-2);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ApiError, type AdminProduct, type Category, type Layout, type ProductDetail } from '@shop/api';
+	import { ApiError, STORE_CURRENCY, type AdminProduct, type Category, type Layout, type ProductDetail } from '@shop/api';
 	import { Alert, Badge, Button, Skeleton, Tabs, toast } from '@shop/ui';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -42,8 +42,7 @@
 			...product,
 			name: draft.name || product.name,
 			description: draft.description,
-			priceCents: parseAmount(draft.price, draft.currency) ?? product.priceCents,
-			currency: draft.currency,
+			priceCents: parseAmount(draft.price, STORE_CURRENCY) ?? product.priceCents,
 			images: draft.images,
 			imageUrl: draft.images[0] ?? null,
 			attributes: Object.fromEntries(draft.attributes.filter((a) => a.key.trim()).map((a) => [a.key, a.value]))

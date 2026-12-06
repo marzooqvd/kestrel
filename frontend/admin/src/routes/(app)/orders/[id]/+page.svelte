@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { OrderDetail, OrderItem, OrderStatus, Refund } from '@shop/api';
+	import { STORE_CURRENCY, type OrderDetail, type OrderItem, type OrderStatus, type Refund } from '@shop/api';
 	import { Alert, Badge, Button, Card, ProductImage, Skeleton, Spinner, Table, formatMoney, toast } from '@shop/ui';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { page } from '$app/state';
@@ -31,7 +31,7 @@
 		load(page.params.id!);
 	});
 
-	const money = (cents: number) => formatMoney(cents, order?.currency ?? 'usd');
+	const money = (cents: number) => formatMoney(cents, order?.currency ?? STORE_CURRENCY);
 	const pending = $derived(order ? hasPendingRefund(order) : false);
 
 	// A pending refund settles when Stripe's webhook arrives, so re-read the order until none is pending.

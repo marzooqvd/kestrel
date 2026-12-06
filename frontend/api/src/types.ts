@@ -51,6 +51,8 @@ export type CategoryInput = {
 	position: number;
 };
 
+export const STORE_CURRENCY = 'usd';
+
 export type ProductSummary = {
 	id: string;
 	slug: string;
