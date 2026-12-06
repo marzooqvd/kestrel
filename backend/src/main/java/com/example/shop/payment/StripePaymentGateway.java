@@ -3,6 +3,7 @@ package com.example.shop.payment;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.example.shop.common.config.AppProperties;
@@ -37,8 +38,13 @@ public class StripePaymentGateway implements PaymentGateway {
 
     private final StripeClient stripe;
 
+    @Autowired
     public StripePaymentGateway(AppProperties props) {
-        this.stripe = new StripeClient(props.stripe().secretKey());
+        this(new StripeClient(props.stripe().secretKey()));
+    }
+
+    StripePaymentGateway(StripeClient stripe) {
+        this.stripe = stripe;
     }
 
     @FunctionalInterface
@@ -89,16 +95,17 @@ public class StripePaymentGateway implements PaymentGateway {
 
     @Override
     public boolean detachCard(String customerId, String paymentMethodId) {
-        PaymentMethod pm;
-        try {
-            pm = stripe.v1().paymentMethods().retrieve(paymentMethodId);
-        } catch (InvalidRequestException e) {
-            return false; // no such payment method
-        } catch (StripeException e) {
-            log.error("Stripe retrieve payment method failed: {} (request {})", e.getMessage(), e.getRequestId());
-            throw new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR);
-        }
-        if (!customerId.equals(pm.getCustomer())) {
+        PaymentMethod pm = call("retrieve payment method", () -> {
+            try {
+                return stripe.v1().paymentMethods().retrieve(paymentMethodId);
+            } catch (InvalidRequestException e) {
+                if ("resource_missing".equals(e.getCode())) {
+                    return null;
+                }
+                throw e;
+            }
+        });
+        if (pm == null || !customerId.equals(pm.getCustomer())) {
             return false;
         }
         call("detach card", () -> stripe.v1().paymentMethods().detach(paymentMethodId));
