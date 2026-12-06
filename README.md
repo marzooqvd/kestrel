@@ -1,0 +1,79 @@
+# Kestrel: e-commerce demo
+
+A Spring Boot 4 API, a Svelte storefront, and a Svelte admin dashboard that share one design system. Payments run through Stripe Checkout in sandbox mode, and Stripe webhooks settle orders and refunds.
+
+| Folder | What it is | Port |
+| --- | --- | --- |
+| `backend/` | Spring Boot 4.1 API, Java 25, Flyway, JWT access tokens with rotating refresh tokens | 8080 (`/api`) |
+| `frontend/website/` | Storefront (SvelteKit SPA) | 5173 |
+| `frontend/admin/` | Admin dashboard (SvelteKit SPA), for ADMIN and MANAGER only | 5174 |
+| `frontend/design-system/` | `@shop/ui`: tokens, components, and the `ProductLayout` renderer both apps use | |
+| `frontend/api/` | `@shop/api`: contract types and the API client with token refresh | |
+| `e2e/` | Smoke and UI runs against the live stack | |
+| `docs/contract.md` | The API and product-layout contract | |
+
+Docker runs Postgres on 5433 and LocalStack S3 on 4567. Those ports avoid the 5432 and 4566 that other local projects use.
+
+## Run it
+
+You need Docker, JDK 25 (`brew install openjdk@25`), Node 26 with pnpm, and the Stripe CLI logged in to your sandbox.
+
+1. Copy `.example.env` to `.env` and fill in `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, and `JWT_ACCESS_SECRET` (`openssl rand -base64 48`).
+2. Start Postgres and LocalStack:
+
+   ```sh
+   docker compose up -d
+   ```
+
+3. Start the webhook forwarder. It writes `STRIPE_WEBHOOK_SECRET` into `.env`, so start it before the API:
+
+   ```sh
+   scripts/dev-stripe.sh
+   ```
+
+4. Start the API in a second terminal. Flyway creates the schema, and the first start seeds accounts and a catalog:
+
+   ```sh
+   cd backend
+   JAVA_HOME=/opt/homebrew/opt/openjdk@25 ./mvnw spring-boot:run
+   ```
+
+5. Start the apps in a third terminal:
+
+   ```sh
+   cd frontend
+   pnpm install
+   pnpm --filter website dev   # http://localhost:5173
+   pnpm --filter admin dev     # http://localhost:5174
+   ```
+
+Seeded accounts:
+
+| Email | Password | Role |
+| --- | --- | --- |
+| `admin@shop.test` | `Admin123!` | ADMIN |
+| `manager@shop.test` | `Manager123!` | MANAGER (everything except Users) |
+| `customer@shop.test` | `Customer123!` | CUSTOMER |
+
+Pay with the Stripe test card `4242 4242 4242 4242`, any future expiry date, and any CVC.
+
+## Test it
+
+```sh
+cd backend && ./mvnw test                    # 95 integration tests (Testcontainers: Postgres, LocalStack)
+cd frontend && pnpm -r check && pnpm -r test # svelte-check and 52 vitest tests
+cd e2e && pnpm install
+node smoke.mjs   # API run: auth, catalog, cart, a real Stripe sandbox payment, webhook-settled refunds
+node ui.mjs      # both apps: admin layout change shows on the storefront, UI checkout, dashboard refund
+```
+
+Both e2e runs need the whole stack from "Run it". They drive installed Google Chrome, because Stripe's hosted page never finishes loading in Playwright's bundled headless shell.
+
+## How payments flow
+
+1. `POST /api/checkout` turns the cart into a `PENDING_PAYMENT` order and creates a Stripe Checkout Session with the order id in its metadata.
+2. The customer pays on Stripe's hosted page.
+3. `checkout.session.completed` marks the order `PAID`, saves the shipping address, decrements stock, and clears the cart.
+4. An admin refund is saved as `PENDING` before Stripe is called. `charge.refunded` and `refund.updated` then settle it, and the order becomes `PARTIALLY_REFUNDED` or `REFUNDED`.
+
+The webhook records each Stripe event id before it acts, so a redelivered event changes nothing. Each status change checks the current status first, so events that arrive out of order end in the same state.
