@@ -206,7 +206,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 		const q = url.searchParams;
 		let m;
 
-		if (path === '/auth/refresh') return signedIn ? auth(signedIn) : json(problem(401, 'Unauthorized', 'No session', 2001), 401);
+		if (path === '/auth/refresh') return signedIn ? auth(signedIn) : route.fulfill({ status: 204 });
 		if (path === '/auth/login') {
 			const found = state.users.find((u) => u.email === body.email);
 			if (!found || passwords[found.email] !== body.password) return json(problem(401, 'Unauthorized', 'Bad credentials', 2002), 401);

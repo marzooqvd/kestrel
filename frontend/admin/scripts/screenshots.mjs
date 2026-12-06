@@ -71,6 +71,7 @@ const shots = [
 		name: 'categories-delete-blocked',
 		desktopOnly: true,
 		modal: true,
+		expectedError: 'status of 409 (Conflict)',
 		run: async (page) => {
 			await page.goto(`${base}/categories`);
 			await page.getByRole('button', { name: 'Delete Kitchen' }).click();
@@ -114,15 +115,16 @@ try {
 		await context.route('**/shop-media/**', serveSample);
 		const page = await context.newPage();
 		page.on('pageerror', (error) => problems.push(`${viewportName}: ${error.message}`));
+		let expectedError = null;
 		page.on('console', (msg) => {
-			// The signed-out refresh on load is an expected 401.
-			if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) problems.push(`${viewportName}: ${msg.text()}`);
+			if (msg.type() === 'error' && !(expectedError && msg.text().includes(expectedError))) problems.push(`${viewportName}: ${msg.text()}`);
 		});
 
 		let signedIn = false;
 		for (const shot of shots) {
 			if (shot.desktopOnly && viewportName !== 'desktop') continue;
 			if (only.length && !only.includes(shot.name)) continue;
+			expectedError = shot.expectedError ?? null;
 			if (!shot.signedOut && !signedIn) {
 				await signIn(page, 'admin@shop.test', 'Admin123!');
 				await page.waitForURL(`${base}/`);

@@ -50,8 +50,7 @@ async function openPage(label, viewport, { signedIn }) {
 	const page = await context.newPage();
 	page.on('pageerror', (error) => problems.push(`${label}: ${error.message}`));
 	page.on('console', (msg) => {
-		// A guest's session restore is a 401 by design.
-		if (msg.type() === 'error' && !/status of 401/.test(msg.text())) problems.push(`${label}: ${msg.text()}`);
+		if (msg.type() === 'error') problems.push(`${label}: ${msg.text()}`);
 	});
 	return { page, calls, context };
 }

@@ -211,7 +211,7 @@ export function respond(method, path, query, { signedIn }) {
 			const p = products.find((x) => x.slug === slug);
 			return p ? detail(p) : problem(404, 'Not Found', 'Product not found');
 		}],
-		['POST', /^\/auth\/refresh$/, () => (signedIn ? auth : problem(401, 'Unauthorized', 'No session'))],
+		['POST', /^\/auth\/refresh$/, () => (signedIn ? auth : null)],
 		['POST', /^\/auth\/(login|register)$/, () => auth],
 		['POST', /^\/auth\/logout$/, () => null],
 		['GET', /^\/cart$/, () => serverCart],
