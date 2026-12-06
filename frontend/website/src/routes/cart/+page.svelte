@@ -103,7 +103,7 @@
 		}
 		.summary {
 			position: sticky;
-			top: 8.5rem;
+			top: calc(var(--site-header-h) + var(--space-6));
 		}
 	}
 </style>

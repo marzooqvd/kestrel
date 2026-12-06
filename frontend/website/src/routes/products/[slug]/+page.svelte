@@ -35,8 +35,7 @@
 
 <style>
 	.product-page {
-		/* Clears the sticky site header (two rows on desktop). */
-		--product-sticky-top: 8.5rem;
+		--product-sticky-top: calc(var(--site-header-h) + var(--space-6));
 	}
 	.product-page :global(.crumbs) {
 		margin-bottom: var(--space-8);
