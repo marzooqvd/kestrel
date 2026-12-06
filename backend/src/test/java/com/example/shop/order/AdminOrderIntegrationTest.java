@@ -148,6 +148,26 @@ class AdminOrderIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void stripeSuccessWinsOverALocalFailure() throws Exception {
+        UUID orderId = paidOrder(customer, newProduct(3_000, 5));
+        // Stripe made the refund but our call errored (a timeout, say), so the row was marked FAILED.
+        stripe.failRefund = true;
+        try {
+            refund(orderId, 3_000).andExpect(status().isBadGateway());
+        } finally {
+            stripe.failRefund = false;
+        }
+        UUID refund = UUID.fromString(JsonPath.read(json(order(orderId).andReturn()), "$.refunds[0].id"));
+
+        stripeEvent("evt_" + UUID.randomUUID(), "refund.updated", refundObject("re_" + UUID.randomUUID(), refund, "succeeded"))
+                .andExpect(status().isOk());
+        order(orderId).andExpect(jsonPath("$.status").value("REFUNDED"))
+                .andExpect(jsonPath("$.refundedCents").value(3_000))
+                .andExpect(jsonPath("$.refunds[0].status").value("SUCCEEDED"));
+        refund(orderId, 1).andExpect(status().isConflict());
+    }
+
+    @Test
     void unpaidOrdersCannotBeRefunded() throws Exception {
         addToCart(customer, newProduct(900, 5), 1);
         UUID pending = checkout(customer);

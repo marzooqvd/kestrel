@@ -59,9 +59,17 @@ Pay with the Stripe test card `4242 4242 4242 4242`, any future expiry date, and
 
 ## Test it
 
+Run each block from the repository root.
+
 ```sh
-cd backend && ./mvnw test                    # 95 integration tests (Testcontainers: Postgres, LocalStack)
-cd frontend && pnpm -r check && pnpm -r test # svelte-check and 52 vitest tests
+cd backend && JAVA_HOME=/opt/homebrew/opt/openjdk@25 ./mvnw test   # integration tests (Testcontainers: Postgres, LocalStack)
+```
+
+```sh
+cd frontend && pnpm -r check && pnpm -r test   # svelte-check and vitest
+```
+
+```sh
 cd e2e && pnpm install
 node smoke.mjs   # API run: auth, catalog, cart, a real Stripe sandbox payment, webhook-settled refunds
 node ui.mjs      # both apps: admin layout change shows on the storefront, UI checkout, dashboard refund
@@ -77,3 +85,13 @@ Both e2e runs need the whole stack from "Run it". They drive installed Google Ch
 4. An admin refund is saved as `PENDING` before Stripe is called. `charge.refunded` and `refund.updated` then settle it, and the order becomes `PARTIALLY_REFUNDED` or `REFUNDED`.
 
 The webhook records each Stripe event id before it acts, so a redelivered event changes nothing. Each status change checks the current status first, so events that arrive out of order end in the same state.
+
+## Demo limits
+
+These are deliberate shortcuts for a local demo. Change them before any real deployment.
+
+- The seeder creates the accounts above on an empty database unless the `prod` Spring profile is active.
+- The refresh cookie has no `Secure` flag, because the apps run on plain `http://localhost`.
+- The admin app reaches the API through the Vite dev proxy at `/admin-api`. A production build needs the same path routed by a reverse proxy.
+- Checkout doesn't reserve stock. Two customers can pay for the last unit, and stock stops at 0.
+- `scripts/dev-stripe.sh` uses zsh and macOS `sed`.

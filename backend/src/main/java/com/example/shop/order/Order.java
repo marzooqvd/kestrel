@@ -145,8 +145,9 @@ public class Order {
         return refund;
     }
 
+    /** Stripe is the source of truth: a refund we marked FAILED after an ambiguous error still counts if Stripe made it. */
     boolean settleRefund(Refund refund, Refund.Status outcome) {
-        if (refund.getStatus() != Refund.Status.PENDING || outcome == Refund.Status.PENDING) {
+        if (outcome == Refund.Status.PENDING || refund.getStatus() == outcome || refund.getStatus() == Refund.Status.SUCCEEDED) {
             return false;
         }
         refund.settle(outcome);

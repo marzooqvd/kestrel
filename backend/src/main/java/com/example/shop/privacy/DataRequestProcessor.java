@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,6 +42,7 @@ public class DataRequestProcessor {
     private final JsonMapper jsonMapper;
     private final TransactionTemplate tx;
     private final AppProperties props;
+    private final JdbcClient jdbc;
 
     record Export(Instant exportedAt, UserResponse profile, List<OrderDetail> orders, List<ProductSummary> wishlist, Cart cart) {
     }
@@ -78,7 +80,7 @@ public class DataRequestProcessor {
         return key;
     }
 
-    /** Orders stay for accounting, still pointing at the now anonymized user. */
+    /** Orders stay for accounting, still pointing at the now anonymized user, but lose their shipping addresses. */
     private void erase(UUID userId) {
         String customerId = users.findById(userId).orElseThrow().getStripeCustomerId();
         if (customerId != null) {
@@ -97,8 +99,12 @@ public class DataRequestProcessor {
             users.saveAndFlush(user);
             users.delete(user);
             refreshTokens.revokeAllForUser(userId, Instant.now());
+            jdbc.sql("UPDATE orders SET shipping_address = NULL, updated_at = now() WHERE user_id = ?").param(userId).update();
             return key;
         });
         storage.deleteQuietly(avatarKey);
+        requests.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .filter(r -> r.getType() == DataRequest.Type.EXPORT && r.getResultKey() != null)
+                .forEach(r -> storage.deleteQuietly(r.getResultKey()));
     }
 }

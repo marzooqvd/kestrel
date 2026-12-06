@@ -22,12 +22,15 @@ import com.example.shop.user.User;
 import com.example.shop.user.UserRepository;
 import com.example.shop.user.UserRole;
 
+import org.springframework.context.annotation.Profile;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /** Fills an empty database with the dev accounts from docs/contract.md and a small demo catalog. */
 @Slf4j
 @Component
+@Profile("!prod")
 @RequiredArgsConstructor
 public class DevDataSeeder implements ApplicationRunner {
     private final UserRepository users;

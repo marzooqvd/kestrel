@@ -159,8 +159,11 @@ class AccountIntegrationTest extends IntegrationTest {
                 .andExpect(status().isOk());
         String customerId = userRepository.findById(customer.userId()).orElseThrow().getStripeCustomerId();
         stripe.cardsByCustomer.put(customerId, List.of(new SavedCard("pm_del", "visa", "4242", 1, 2031)));
+        String exportUrl = JsonPath.read(awaitCompleted(customer, createDataRequest(customer, "EXPORT")), "$.downloadUrl");
+        assertThat(fetch(exportUrl).statusCode()).isEqualTo(200);
 
         awaitCompleted(customer, createDataRequest(customer, "DELETE"));
+        assertThat(fetch(exportUrl).statusCode()).as("earlier export deleted").isEqualTo(404);
 
         mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(customer.email(), PASSWORD)))
@@ -174,7 +177,8 @@ class AccountIntegrationTest extends IntegrationTest {
         mvc.perform(admin.auth(get("/admin/orders/{id}", orderId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customer.email").value("deleted-" + customer.userId() + "@deleted.invalid"))
-                .andExpect(jsonPath("$.customer.firstName").value("Deleted"));
+                .andExpect(jsonPath("$.customer.firstName").value("Deleted"))
+                .andExpect(jsonPath("$.shippingAddress").doesNotExist());
 
         // The email is free to register again.
         mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
