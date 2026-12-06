@@ -15,6 +15,7 @@ export { default as Input } from './components/Input.svelte';
 export { default as Menu, type MenuItem, type MenuTriggerProps } from './components/Menu.svelte';
 export { default as Modal } from './components/Modal.svelte';
 export { default as Pagination } from './components/Pagination.svelte';
+export { default as Popover } from './components/Popover.svelte';
 export { default as Price } from './components/Price.svelte';
 export { default as QuantityInput } from './components/QuantityInput.svelte';
 export { default as Select, type SelectOption } from './components/Select.svelte';
