@@ -1,4 +1,5 @@
 import type { ProductQuery, ProductSort } from '@shop/api';
+import { minorDigits } from '@shop/ui/format';
 
 /**
  * The catalog's filter state. Category and subcategory live in the path (/shop/kitchen/serveware),
@@ -75,16 +76,17 @@ export function withFilters(filters: CatalogFilters, patch: Partial<CatalogFilte
 
 export const hasNarrowing = (f: CatalogFilters) => !!f.q || f.minPrice !== null || f.maxPrice !== null || f.inStock;
 
-// shortcut: assumes a two-decimal currency (the store sells in usd); use the currency's digits if that changes.
-const toCents = (units: number | null) => (units === null ? undefined : Math.round(units * 100));
+export const STORE_CURRENCY = 'usd';
+
+const toMinor = (units: number | null) => (units === null ? undefined : Math.round(units * 10 ** minorDigits(STORE_CURRENCY)));
 
 export function toProductQuery(filters: CatalogFilters): ProductQuery {
 	return {
 		category: filters.category ?? undefined,
 		subcategory: filters.subcategory ?? undefined,
 		q: filters.q || undefined,
-		minPrice: toCents(filters.minPrice),
-		maxPrice: toCents(filters.maxPrice),
+		minPrice: toMinor(filters.minPrice),
+		maxPrice: toMinor(filters.maxPrice),
 		inStock: filters.inStock || undefined,
 		sort: filters.sort,
 		page: filters.page,

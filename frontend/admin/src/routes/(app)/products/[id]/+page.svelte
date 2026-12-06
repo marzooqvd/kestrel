@@ -8,7 +8,7 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
 	import { snapshot, validateLayout } from '#lib/layout-editor.ts';
-	import { dollarsToCents } from '#lib/money.ts';
+	import { parseAmount } from '#lib/money.ts';
 	import { draftFrom, toInput, type ProductDraft } from '#lib/product-form.ts';
 	import { relatedFor } from '#lib/preview.ts';
 	import { errorMessage, resource } from '#lib/resource.svelte.ts';
@@ -42,7 +42,7 @@
 			...product,
 			name: draft.name || product.name,
 			description: draft.description,
-			priceCents: dollarsToCents(draft.price) ?? product.priceCents,
+			priceCents: parseAmount(draft.price, draft.currency) ?? product.priceCents,
 			currency: draft.currency,
 			stock: Number(draft.stock) || 0,
 			images: draft.images,

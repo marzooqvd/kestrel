@@ -90,9 +90,11 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 		});
 	}
 
+	const acrossTabs = <T>(task: () => Promise<T>): Promise<T> =>
+		globalThis.navigator?.locks ? navigator.locks.request(`shop-refresh:${baseUrl}`, task) : task();
+
 	async function doRefresh(): Promise<boolean> {
-		// A network failure rejects here and leaves the session alone, so a blip doesn't log anyone out.
-		const res = await send('POST', '/auth/refresh', {});
+		const res = await acrossTabs(() => send('POST', '/auth/refresh', {}));
 		if (!res.ok) {
 			setSession(null);
 			return false;

@@ -3,7 +3,7 @@
 	import { Alert, Button, Field, Input, Modal, Textarea, formatMoney } from '@shop/ui';
 	import { api } from '#lib/api.ts';
 	import { currencySymbol } from '#lib/format.ts';
-	import { centsToDollars, dollarsToCents } from '#lib/money.ts';
+	import { amountText, parseAmount } from '#lib/money.ts';
 	import { refundableCents } from '#lib/orders.ts';
 	import { errorMessage } from '#lib/resource.svelte.ts';
 
@@ -19,12 +19,12 @@
 	// Each opening starts from the full remaining amount.
 	$effect(() => {
 		if (!open) return;
-		amount = centsToDollars(refundableCents(order));
+		amount = amountText(refundableCents(order), order.currency);
 		reason = '';
 		error = null;
 	});
 
-	const cents = $derived(dollarsToCents(amount));
+	const cents = $derived(parseAmount(amount, order.currency));
 	const amountError = $derived(
 		cents === null ? 'Enter an amount such as 25 or 25.50.' : cents <= 0 ? 'Enter more than zero.' : cents > refundable ? `At most ${formatMoney(refundable, order.currency)} can be refunded.` : null
 	);
@@ -61,7 +61,7 @@
 			<Input bind:value={amount} inputmode="decimal">
 				{#snippet leading()}{currencySymbol(order.currency)}{/snippet}
 				{#snippet trailing()}
-					<Button variant="ghost" size="sm" onclick={() => (amount = centsToDollars(refundable))} disabled={cents === refundable}>Full</Button>
+					<Button variant="ghost" size="sm" onclick={() => (amount = amountText(refundable, order.currency))} disabled={cents === refundable}>Full</Button>
 				{/snippet}
 			</Input>
 		</Field>

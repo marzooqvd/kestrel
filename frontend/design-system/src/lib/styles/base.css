@@ -241,8 +241,7 @@ html:has(dialog:modal) {
 	font-size: var(--text-md);
 }
 .k-control > input,
-.k-control > textarea,
-.k-control > select {
+.k-control > textarea {
 	flex: 1;
 	min-width: 0;
 	align-self: stretch;

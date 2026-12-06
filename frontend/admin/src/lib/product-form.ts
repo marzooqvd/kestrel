@@ -1,5 +1,5 @@
 import type { AdminProduct, Layout, ProductInput } from '@shop/api';
-import { centsToDollars, dollarsToCents } from './money.ts';
+import { amountText, parseAmount } from './money.ts';
 
 /** What the product form edits. Price and stock stay as typed text until saving. */
 export type ProductDraft = {
@@ -37,7 +37,7 @@ export function draftFrom(p: AdminProduct): ProductDraft {
 		name: p.name,
 		slug: p.slug,
 		description: p.description,
-		price: centsToDollars(p.priceCents),
+		price: amountText(p.priceCents, p.currency),
 		currency: p.currency,
 		stock: String(p.stock),
 		categoryId: p.categoryId,
@@ -54,7 +54,7 @@ export function draftFrom(p: AdminProduct): ProductDraft {
  */
 export function toInput(d: ProductDraft): { input: ProductInput } | { errors: Record<string, string> } {
 	const errors: Record<string, string> = {};
-	const priceCents = dollarsToCents(d.price);
+	const priceCents = parseAmount(d.price, d.currency);
 	const stock = Number(d.stock);
 	if (!d.name.trim()) errors.name = 'Give the product a name.';
 	if (priceCents === null) errors.priceCents = 'Enter a price such as 68 or 68.50.';

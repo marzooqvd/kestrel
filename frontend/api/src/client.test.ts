@@ -92,3 +92,32 @@ describe('createApiClient token refresh', () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe('refresh across tabs', () => {
+	/** One browser cookie jar shared by tabs, and a backend that rotates the refresh cookie and revokes the login on reuse. */
+	function rotatingBackend() {
+		const jar = { cookie: 'c0', valid: 'c0', revoked: false, rotations: 0 };
+		const fetch = vi.fn(async (input: RequestInfo | URL) => {
+			const sent = jar.cookie;
+			await new Promise((r) => setTimeout(r, 5));
+			if (!String(input).endsWith('/auth/refresh')) return unauthorized();
+			if (jar.revoked || sent !== jar.valid) {
+				jar.revoked = true;
+				return unauthorized();
+			}
+			jar.valid = jar.cookie = `c${++jar.rotations}`;
+			return json(200, { accessToken: `t${jar.rotations}`, expiresIn: 900, user });
+		});
+		return { jar, fetch };
+	}
+
+	it('two tabs restoring at once both stay signed in', async () => {
+		const backend = rotatingBackend();
+		const tab = () => createApiClient({ baseUrl: '/api', fetch: backend.fetch });
+		const [a, b] = await Promise.all([tab().restoreSession(), tab().restoreSession()]);
+		expect(a?.id).toBe(user.id);
+		expect(b?.id).toBe(user.id);
+		expect(backend.jar.revoked).toBe(false);
+		expect(backend.jar.rotations).toBe(2);
+	});
+});

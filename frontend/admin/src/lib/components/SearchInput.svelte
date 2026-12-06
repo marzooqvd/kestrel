@@ -5,9 +5,7 @@
 	type Props = { value: string; label: string; placeholder?: string; onsearch: (value: string) => void };
 	let { value, label, placeholder = label, onsearch }: Props = $props();
 
-	// Seeded once from the URL; afterwards the person's typing leads and the URL follows.
-	// svelte-ignore state_referenced_locally
-	let text = $state(value);
+	let text = $derived(value);
 	let timer: ReturnType<typeof setTimeout>;
 
 	function oninput() {

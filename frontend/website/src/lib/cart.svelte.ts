@@ -1,4 +1,5 @@
 import type { ApiClient, Cart, CartMergeItem, ProductSummary } from '@shop/api';
+import { STORE_CURRENCY } from './filters.ts';
 
 /** A cart line without its derived total. The guest cart keeps these in localStorage. */
 export type GuestLine = { product: ProductSummary; quantity: number };
@@ -24,7 +25,7 @@ export function toCart(lines: GuestLine[]): Cart {
 	return {
 		items,
 		subtotalCents: items.reduce((sum, line) => sum + line.lineTotalCents, 0),
-		currency: lines[0]?.product.currency ?? 'usd',
+		currency: lines[0]?.product.currency ?? STORE_CURRENCY,
 		itemCount: items.reduce((sum, line) => sum + line.quantity, 0)
 	};
 }

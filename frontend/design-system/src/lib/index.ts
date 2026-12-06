@@ -36,5 +36,5 @@ export { blockComponents } from './product/blocks';
 export { stockStatus } from './product/stock';
 export type { ProductLayoutContext } from './product/types';
 
-export { formatMoney } from './format';
+export { formatMoney, minorDigits } from './format';
 export type { IconComponent, Tone } from './types';

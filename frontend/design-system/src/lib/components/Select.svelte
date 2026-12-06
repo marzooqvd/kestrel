@@ -60,10 +60,19 @@
 		position: relative;
 		padding: 0;
 	}
-	/* Two classes, so base.css's `.k-control > select { padding: 0 }` can't win when it loads later. */
-	.select select {
+	select {
+		flex: 1;
+		min-width: 0;
+		align-self: stretch;
 		appearance: none;
+		padding-block: 0;
 		padding-inline: var(--space-3) var(--space-8);
+		border: 0;
+		background: transparent;
+		outline: none;
+		box-shadow: none;
+		font-size: inherit;
+		color: inherit;
 		cursor: pointer;
 	}
 	.select[data-size='sm'] select {
