@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApiClient } from './client';
+import { ApiError, createApiClient, isUnreachable } from './client';
 import type { User } from './types';
 
 const user: User = {
@@ -199,5 +199,16 @@ describe('refresh across tabs', () => {
 		expect(b?.id).toBe(user.id);
 		expect(backend.jar.revoked).toBe(false);
 		expect(backend.jar.rotations).toBe(2);
+	});
+});
+
+describe('isUnreachable', () => {
+	const problem = (status: number) => ({ status, title: '', detail: '', code: 0, timestamp: '' });
+
+	it('is true for network failures and server errors only', () => {
+		expect(isUnreachable(new TypeError('Failed to fetch'))).toBe(true);
+		expect(isUnreachable(new ApiError(problem(503)))).toBe(true);
+		expect(isUnreachable(new ApiError(problem(404)))).toBe(false);
+		expect(isUnreachable(new RangeError('bug'))).toBe(false);
 	});
 });

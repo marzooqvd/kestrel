@@ -50,6 +50,8 @@ export class ApiError extends Error {
 	}
 }
 
+export const isUnreachable = (e: unknown) => e instanceof TypeError || (e instanceof ApiError && e.status >= 500);
+
 export type ApiClientOptions = { baseUrl: string; fetch?: typeof fetch };
 export type AuthListener = (user: User | null) => void;
 export type ApiClient = ReturnType<typeof createApiClient>;

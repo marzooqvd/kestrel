@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import type { User } from '@shop/api';
+import { isUnreachable, type User } from '@shop/api';
 import { api } from './api';
 import { isStaff } from './access';
 
@@ -14,7 +14,8 @@ export async function restoreSession() {
 	try {
 		const user = await api.restoreSession();
 		if (user && !isStaff(user.role)) await api.logout();
-	} catch {
+	} catch (e) {
+		if (!isUnreachable(e)) throw e;
 		error(503, 'We can’t reach the store right now. Check your connection and try again.');
 	}
 }
@@ -23,6 +24,6 @@ export async function restoreSession() {
 export async function signIn(email: string, password: string): Promise<'ok' | 'forbidden'> {
 	const user = await api.login({ email, password });
 	if (isStaff(user.role)) return 'ok';
-	await api.logout().catch(() => {});
+	await api.logout();
 	return 'forbidden';
 }
