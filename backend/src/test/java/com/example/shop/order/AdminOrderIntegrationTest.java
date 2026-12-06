@@ -46,11 +46,20 @@ class AdminOrderIntegrationTest extends IntegrationTest {
     }
 
     private ResultActions refund(UUID orderId, long amount) throws Exception {
-        return mvc.perform(manager.auth(post("/admin/orders/{id}/refunds", orderId)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"amountCents\": %d, \"reason\": \"damaged\"}".formatted(amount)));
+        return refund(orderId, amount, false);
     }
 
-    private UUID refundId(ResultActions result) throws Exception {
+    private ResultActions refund(UUID orderId, long amount, boolean restock) throws Exception {
+        return mvc.perform(manager.auth(post("/admin/orders/{id}/refunds", orderId)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amountCents\": %d, \"reason\": \"returned\", \"restock\": %s}".formatted(amount, restock)));
+    }
+
+    private void settle(UUID refundId, String stripeStatus) throws Exception {
+        stripeEvent("evt_" + UUID.randomUUID(), "refund.updated",
+                refundObject(stripe.refundFor(refundId).stripeRefundId(), refundId, stripeStatus)).andExpect(status().isOk());
+    }
+
+        private UUID refundId(ResultActions result) throws Exception {
         return UUID.fromString(JsonPath.read(json(result.andReturn()), "$.id"));
     }
 
@@ -102,6 +111,36 @@ class AdminOrderIntegrationTest extends IntegrationTest {
             stripe.sessionsComplete = false;
         }
         order(pending).andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+    }
+
+    @Test
+    void aRestockingRefundReturnsTheItemsOnceStripeConfirmsIt() throws Exception {
+        Product pan = newProduct(2_000, 5);
+        UUID orderId = paidOrder(customer, pan);
+        assertThat(stockOf(pan)).isEqualTo(4);
+
+        UUID first = refundId(refund(orderId, 1_000, true).andExpect(status().isCreated()));
+        assertThat(stockOf(pan)).as("nothing returns before Stripe confirms").isEqualTo(4);
+        order(orderId).andExpect(jsonPath("$.restocked").value(false));
+
+        settle(first, "succeeded");
+        assertThat(stockOf(pan)).isEqualTo(5);
+        order(orderId).andExpect(jsonPath("$.restocked").value(true));
+
+        settle(refundId(refund(orderId, 1_000, true).andExpect(status().isCreated())), "succeeded");
+        assertThat(stockOf(pan)).as("an order returns its items once").isEqualTo(5);
+    }
+
+    @Test
+    void aRefundWithoutRestockOrOneThatFailsLeavesStockAlone() throws Exception {
+        Product pan = newProduct(2_000, 5);
+        UUID orderId = paidOrder(customer, pan);
+
+        settle(refundId(refund(orderId, 500, true).andExpect(status().isCreated())), "failed");
+        settle(refundId(refund(orderId, 2_000, false).andExpect(status().isCreated())), "succeeded");
+
+        assertThat(stockOf(pan)).isEqualTo(4);
+        order(orderId).andExpect(jsonPath("$.status").value("REFUNDED")).andExpect(jsonPath("$.restocked").value(false));
     }
 
     @Test

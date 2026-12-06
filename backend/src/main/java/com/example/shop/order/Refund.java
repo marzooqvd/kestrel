@@ -42,6 +42,8 @@ public class Refund {
     @Enumerated(EnumType.STRING)
     private Status status = Status.PENDING;
 
+    private boolean restock;
+
     private String stripeRefundId;
     private UUID createdBy;
 
@@ -51,10 +53,11 @@ public class Refund {
     @UpdateTimestamp
     private Instant updatedAt;
 
-    Refund(Order order, long amountCents, String reason, UUID createdBy) {
+    Refund(Order order, long amountCents, String reason, boolean restock, UUID createdBy) {
         this.order = order;
         this.amountCents = amountCents;
         this.reason = reason;
+        this.restock = restock;
         this.createdBy = createdBy;
     }
 

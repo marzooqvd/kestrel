@@ -94,18 +94,20 @@ step(`order #${paid.number} PAID by webhook; cart cleared; stock ${detail.stock}
 
 const admin = (await call('POST', '/auth/login', { body: { email: 'admin@shop.test', password: 'Admin123!' } })).data.accessToken;
 const part = Math.floor(paid.totalCents / 2);
-const rf1 = await call('POST', `/admin/orders/${paid.id}/refunds`, { token: admin, body: { amountCents: part, reason: 'smoke partial' } });
+const rf1 = await call('POST', `/admin/orders/${paid.id}/refunds`, { token: admin, body: { amountCents: part, reason: 'smoke partial', restock: true } });
 assert.equal(rf1.status, 201, JSON.stringify(rf1.data));
 await until('PARTIALLY_REFUNDED', async () => (await call('GET', `/admin/orders/${paid.id}`, { token: admin })).data.status === 'PARTIALLY_REFUNDED');
-const over = await call('POST', `/admin/orders/${paid.id}/refunds`, { token: admin, body: { amountCents: paid.totalCents, reason: 'too much' } });
+const over = await call('POST', `/admin/orders/${paid.id}/refunds`, { token: admin, body: { amountCents: paid.totalCents, reason: 'too much', restock: false } });
 assert.equal(over.status, 409, 'over-refund rejected');
-await call('POST', `/admin/orders/${paid.id}/refunds`, { token: admin, body: { amountCents: paid.totalCents - part, reason: 'smoke rest' } });
+await call('POST', `/admin/orders/${paid.id}/refunds`, { token: admin, body: { amountCents: paid.totalCents - part, reason: 'smoke rest', restock: true } });
 const done = await until('REFUNDED', async () => {
   const o = (await call('GET', `/admin/orders/${paid.id}`, { token: admin })).data;
   return o.status === 'REFUNDED' ? o : null;
 });
 assert.equal(done.refundedCents, paid.totalCents);
-step('partial then full refund settled by webhook; over-refund rejected');
+assert.equal((await call('GET', `/products/${product.slug}`)).data.stock, detail.stock, 'refund returned the items to stock once');
+assert.equal(done.restocked, true);
+step(`partial then full refund settled by webhook; items back in stock (${detail.stock}); over-refund rejected`);
 const before = (await call('GET', `/products/${product.slug}`)).data.stock;
 await call('PUT', `/cart/items/${product.id}`, { token, body: { quantity: 3 } });
 const held = await call('POST', '/checkout', { token });

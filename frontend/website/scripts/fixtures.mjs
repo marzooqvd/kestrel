@@ -149,7 +149,8 @@ const order = (number, status, days, items, extra = {}) => {
 	return {
 		...o,
 		refundableCents: refundableStatuses.includes(status) ? o.totalCents - o.refundedCents : 0,
-		allowedTransitions: manualMoves[status] ?? []
+		allowedTransitions: manualMoves[status] ?? [],
+		restocked: false
 	};
 };
 const item = (p, quantity) => ({ productId: p.id, productName: p.name, imageUrl: p.imageUrl, unitPriceCents: p.priceCents, quantity });
@@ -157,7 +158,7 @@ export const orders = [
 	order(1042, 'SHIPPED', 2, [item(products[0], 1), item(products[4], 2)]),
 	order(1037, 'PARTIALLY_REFUNDED', 12, [item(products[3], 1), item(products[1], 2)], {
 		refundedCents: 2400,
-		refunds: [{ id: 'r-1', amountCents: 2400, status: 'SUCCEEDED', reason: 'Chipped mug', createdAt: daysAgo(10) }]
+		refunds: [{ id: 'r-1', amountCents: 2400, status: 'SUCCEEDED', reason: 'Chipped mug', restock: false, createdAt: daysAgo(10) }]
 	}),
 	order(1021, 'DELIVERED', 30, [item(products[5], 3)]),
 	order(1009, 'CANCELLED', 45, [item(products[6], 1)])
@@ -213,7 +214,7 @@ export function respond(method, path, query, { signedIn }) {
 		['GET', /^\/cart$/, () => serverCart],
 		['POST', /^\/cart\/merge$/, () => serverCart],
 		['GET', /^\/wishlist$/, () => [summary(products[4]), summary(products[7])]],
-		['GET', /^\/orders$/, () => page(orders.map(({ items, subtotalCents, refundedCents, shippingAddress, paidAt, refunds, customer, refundableCents, allowedTransitions, ...s }) => s), 0, 10, orders.length)],
+		['GET', /^\/orders$/, () => page(orders.map(({ items, subtotalCents, refundedCents, shippingAddress, paidAt, refunds, customer, refundableCents, allowedTransitions, restocked, ...s }) => s), 0, 10, orders.length)],
 		['GET', /^\/orders\/([^/]+)$/, (id) => orders.find((o) => o.id === id) ?? problem(404, 'Not Found', 'Order not found')],
 		['GET', /^\/me\/cards$/, () => [
 			{ id: 'pm-1', brand: 'visa', last4: '4242', expMonth: 4, expYear: 2029 },

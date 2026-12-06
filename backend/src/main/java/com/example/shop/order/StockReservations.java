@@ -31,11 +31,21 @@ class StockReservations {
         if (!order.cancelUnpaid()) {
             return false;
         }
+        putBack(order);
+        return true;
+    }
+
+    void returnRefunded(Order order, Refund refund) {
+        if (refund.getStatus() == Refund.Status.SUCCEEDED && refund.isRestock() && order.markRestocked()) {
+            putBack(order);
+        }
+    }
+
+    private void putBack(Order order) {
         for (OrderItem item : order.getItems()) {
             jdbc.sql("UPDATE products SET stock = stock + ?, updated_at = now() WHERE id = ?")
                     .params(item.getQuantity(), item.getProductId())
                     .update();
         }
-        return true;
     }
 }

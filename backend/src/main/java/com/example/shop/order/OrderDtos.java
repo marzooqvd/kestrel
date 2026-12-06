@@ -22,9 +22,9 @@ public final class OrderDtos {
     public record Item(UUID productId, String productName, String imageUrl, long unitPriceCents, int quantity) {
     }
 
-    public record RefundResponse(UUID id, long amountCents, Refund.Status status, String reason, Instant createdAt) {
+    public record RefundResponse(UUID id, long amountCents, Refund.Status status, String reason, boolean restock, Instant createdAt) {
         public static RefundResponse of(Refund r) {
-            return new RefundResponse(r.getId(), r.getAmountCents(), r.getStatus(), r.getReason(), r.getCreatedAt());
+            return new RefundResponse(r.getId(), r.getAmountCents(), r.getStatus(), r.getReason(), r.isRestock(), r.getCreatedAt());
         }
     }
 
@@ -34,7 +34,7 @@ public final class OrderDtos {
     public record OrderDetail(
             @JsonUnwrapped OrderSummary summary, List<Item> items, long subtotalCents, long refundedCents,
             Address shippingAddress, Instant paidAt, List<RefundResponse> refunds, CustomerRef customer, long refundableCents,
-            List<OrderStatus> allowedTransitions) {
+            List<OrderStatus> allowedTransitions, boolean restocked) {
         public static OrderDetail of(Order o) {
             Customer c = o.getCustomer();
             return new OrderDetail(OrderSummary.of(o),
@@ -43,7 +43,7 @@ public final class OrderDtos {
                     o.getSubtotalCents(), o.getRefundedCents(), o.getShippingAddress(), o.getPaidAt(),
                     o.getRefunds().stream().map(RefundResponse::of).toList(),
                     new CustomerRef(c.getId(), c.getEmail(), c.getFirstName(), c.getLastName()),
-                    o.refundableCents(), o.getStatus().manualTransitions());
+                    o.refundableCents(), o.getStatus().manualTransitions(), o.getRestockedAt() != null);
         }
     }
 

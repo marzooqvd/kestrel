@@ -169,7 +169,7 @@
 							{#if column.key === 'date'}
 								<span class="muted nowrap">{formatDateTime(refund.createdAt)}</span>
 							{:else if column.key === 'reason'}
-								{refund.reason ?? '—'}
+								{refund.reason ?? '—'}{#if refund.restock}<span class="muted"> · items returned to stock</span>{/if}
 							{:else if column.key === 'status'}
 								<Badge tone={refundStatuses[refund.status].tone} dot size="sm">{refundStatuses[refund.status].label}</Badge>
 							{:else}

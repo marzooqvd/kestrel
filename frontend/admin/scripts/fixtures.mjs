@@ -153,7 +153,8 @@ const withRules = (o) => ({
 	refundableCents: refundableStatuses.includes(o.status)
 		? o.totalCents - o.refundedCents - o.refunds.filter((r) => r.status === 'PENDING').reduce((s, r) => s + r.amountCents, 0)
 		: 0,
-	allowedTransitions: manualMoves[o.status] ?? []
+	allowedTransitions: manualMoves[o.status] ?? [],
+	restocked: false
 });
 const line = (p, quantity) => ({ productId: p.id, productName: p.name, imageUrl: p.imageUrl, unitPriceCents: p.priceCents, quantity });
 const details = Object.fromEntries(
@@ -161,9 +162,9 @@ const details = Object.fromEntries(
 		const items = i % 2 ? [line(products[1], 2), line(products[3], 1)] : [line(products[0], 1), line(products[1], 2)];
 		const refunds =
 			o.status === 'PARTIALLY_REFUNDED'
-				? [{ id: 'r-1', amountCents: 2400, status: 'SUCCEEDED', reason: 'One mug arrived chipped', createdAt: day(1) }]
+				? [{ id: 'r-1', amountCents: 2400, status: 'SUCCEEDED', reason: 'One mug arrived chipped', restock: false, createdAt: day(1) }]
 				: o.status === 'REFUNDED'
-					? [{ id: 'r-2', amountCents: o.totalCents, status: 'SUCCEEDED', reason: 'Order arrived late', createdAt: day(4) }]
+					? [{ id: 'r-2', amountCents: o.totalCents, status: 'SUCCEEDED', reason: 'Order arrived late', restock: false, createdAt: day(4) }]
 					: [];
 		const d = detail(o, items, refunds);
 		return [o.id, { ...d, totalCents: d.subtotalCents }];
@@ -290,7 +291,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 				return json(withRules(order));
 			}
 			if (m[2] === '/refunds') {
-				const refund = { id: `r-${Date.now()}`, amountCents: body.amountCents, status: 'PENDING', reason: body.reason, createdAt: new Date().toISOString() };
+				const refund = { id: `r-${Date.now()}`, amountCents: body.amountCents, status: 'PENDING', reason: body.reason, restock: body.restock, createdAt: new Date().toISOString() };
 				order.refunds = [refund, ...order.refunds];
 				pending.set(refund.id, slowPolls);
 				return json(refund, 201);

@@ -34,7 +34,7 @@ public class AdminOrderController {
     public record StatusRequest(@NotNull OrderStatus status) {
     }
 
-    public record RefundRequest(@NotNull @Positive Long amountCents, @Size(max = 500) String reason) {
+    public record RefundRequest(@NotNull @Positive Long amountCents, @Size(max = 500) String reason, @NotNull Boolean restock) {
     }
 
     @GetMapping
@@ -57,6 +57,6 @@ public class AdminOrderController {
     @PostMapping("/{id}/refunds")
     @ResponseStatus(HttpStatus.CREATED)
     public RefundResponse refund(@CurrentUserId UUID adminId, @PathVariable UUID id, @Valid @RequestBody RefundRequest request) {
-        return adminOrderService.refund(id, request.amountCents(), request.reason(), adminId);
+        return adminOrderService.refund(id, request.amountCents(), request.reason(), request.restock(), adminId);
     }
 }

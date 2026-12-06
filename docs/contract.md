@@ -82,13 +82,14 @@ type Cart = { items: CartLine[]; subtotalCents: number; currency: string; itemCo
 type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
 type OrderSummary = { id: string; number: number; status: OrderStatus; totalCents: number; currency: string; itemCount: number; customerEmail: string; createdAt: string };
 type Address = { name: string; line1: string; line2: string | null; city: string; state: string | null; postalCode: string; country: string };
-type Refund = { id: string; amountCents: number; status: 'PENDING' | 'SUCCEEDED' | 'FAILED'; reason: string | null; createdAt: string };
+type Refund = { id: string; amountCents: number; status: 'PENDING' | 'SUCCEEDED' | 'FAILED'; reason: string | null; restock: boolean; createdAt: string };
 type OrderDetail = OrderSummary & {
   items: { productId: string | null; productName: string; imageUrl: string | null; unitPriceCents: number; quantity: number }[];
   subtotalCents: number; refundedCents: number; shippingAddress: Address | null; paidAt: string | null;
   refunds: Refund[]; customer: { id: string; email: string; firstName: string; lastName: string };
   refundableCents: number;            // total − settled refunds − pending refunds, 0 when the status allows no refund
   allowedTransitions: OrderStatus[];  // the statuses staff may move this order to by hand
+  restocked: boolean;                 // the order's items went back to stock after a refund
 };
 
 type Card = { id: string; brand: string; last4: string; expMonth: number; expYear: number };
@@ -160,7 +161,7 @@ Every transition is guarded by the current status, so replays and out-of-order d
 | GET | `/admin/orders` | `status`, `q` (order number or customer email), `page`, `size` → `Page<OrderSummary>` |
 | GET | `/admin/orders/{id}` | `OrderDetail` |
 | PATCH | `/admin/orders/{id}/status` | `{status}`. Allowed transitions are PAID → SHIPPED → DELIVERED, plus PENDING_PAYMENT → CANCELLED. Anything else is 409 code 6002. → `OrderDetail` |
-| POST | `/admin/orders/{id}/refunds` | `{amountCents, reason}` → 201 `Refund` (`PENDING`). Only PAID, SHIPPED, DELIVERED or PARTIALLY_REFUNDED orders qualify, and the amount must be ≤ `refundableCents` (409 code 6003). The webhook settles it. When Stripe rejects the refund it is `FAILED` and the call answers 502 code 6004. When the outcome is unknown (timeout, network) it stays `PENDING` and the API retries it with the same idempotency key until Stripe answers. |
+| POST | `/admin/orders/{id}/refunds` | `{amountCents, reason, restock}` → 201 `Refund` (`PENDING`). `restock` is required: when true, the order's items go back to stock once Stripe confirms this refund, at most once per order. Only PAID, SHIPPED, DELIVERED or PARTIALLY_REFUNDED orders qualify, and the amount must be ≤ `refundableCents` (409 code 6003). The webhook settles it. When Stripe rejects the refund it is `FAILED` and the call answers 502 code 6004. When the outcome is unknown (timeout, network) it stays `PENDING` and the API retries it with the same idempotency key until Stripe answers. |
 | GET | `/admin/users` | `q`, `role`, `page`, `size` → `Page<User>` (ADMIN) |
 | POST | `/admin/users` | `{firstName, lastName, email, password, role}` → 201 `User` (ADMIN) |
 | PATCH | `/admin/users/{id}` | `{role?, active?}` → `User` (ADMIN; an admin can't demote or deactivate themselves) |

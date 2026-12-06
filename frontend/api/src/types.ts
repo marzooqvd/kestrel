@@ -143,6 +143,7 @@ export type Refund = {
 	amountCents: number;
 	status: 'PENDING' | 'SUCCEEDED' | 'FAILED';
 	reason: string | null;
+	restock: boolean;
 	createdAt: string;
 };
 export type OrderItem = {
@@ -162,6 +163,7 @@ export type OrderDetail = OrderSummary & {
 	customer: { id: string; email: string; firstName: string; lastName: string };
 	refundableCents: number;
 	allowedTransitions: OrderStatus[];
+	restocked: boolean;
 };
 export type AdminOrderQuery = PageQuery & { status?: OrderStatus; q?: string };
 export type CheckoutSession = { orderId: string; checkoutUrl: string };

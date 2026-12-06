@@ -66,6 +66,8 @@ public class Order {
 
     private Instant paidAt;
 
+    private Instant restockedAt;
+
     @CreationTimestamp
     private Instant createdAt;
 
@@ -134,7 +136,7 @@ public class Order {
         return totalCents - refundedCents - pending;
     }
 
-    Refund requestRefund(long amountCents, String reason, UUID requestedBy) {
+    Refund requestRefund(long amountCents, String reason, boolean restock, UUID requestedBy) {
         if (!status.isRefundable() || stripePaymentIntentId == null) {
             throw new AppException(ErrorCode.REFUND_NOT_ALLOWED, "A " + status + " order can't be refunded");
         }
@@ -142,9 +144,17 @@ public class Order {
         if (amountCents > available) {
             throw new AppException(ErrorCode.REFUND_NOT_ALLOWED, "At most " + available + " can be refunded");
         }
-        Refund refund = new Refund(this, amountCents, reason, requestedBy);
+        Refund refund = new Refund(this, amountCents, reason, restock, requestedBy);
         refunds.add(refund);
         return refund;
+    }
+
+    boolean markRestocked() {
+        if (restockedAt != null) {
+            return false;
+        }
+        restockedAt = Instant.now();
+        return true;
     }
 
     boolean settleRefund(Refund refund, Refund.Status outcome) {

@@ -222,7 +222,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 				get: (id: string) => get<OrderDetail>(`/admin/orders/${enc(id)}`),
 				setStatus: (id: string, status: OrderStatus) =>
 					patch<OrderDetail>(`/admin/orders/${enc(id)}/status`, { status }),
-				refund: (id: string, input: { amountCents: number; reason: string | null }) =>
+				refund: (id: string, input: { amountCents: number; reason: string | null; restock: boolean }) =>
 					post<Refund>(`/admin/orders/${enc(id)}/refunds`, input)
 			},
 			users: {

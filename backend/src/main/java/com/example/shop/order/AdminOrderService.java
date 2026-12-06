@@ -78,10 +78,10 @@ public class AdminOrderService {
         });
     }
 
-    public RefundResponse refund(UUID orderId, long amountCents, String reason, UUID adminId) {
+    public RefundResponse refund(UUID orderId, long amountCents, String reason, boolean restock, UUID adminId) {
         RefundSender.Unsent refund = tx.execute(s -> {
             Order order = orders.lockById(orderId).orElseThrow(() -> notFound());
-            return RefundSender.Unsent.of(refunds.save(order.requestRefund(amountCents, reason, adminId)));
+            return RefundSender.Unsent.of(refunds.save(order.requestRefund(amountCents, reason, restock, adminId)));
         });
         refundSender.send(refund);
         return tx.execute(s -> RefundResponse.of(refunds.findById(refund.refundId()).orElseThrow()));

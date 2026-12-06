@@ -76,6 +76,7 @@ try {
   await shot(web, 'website-product');
   step(`storefront renders the admin's layout on ${product.name}`);
 
+  const stockBefore = (await api(WEB, 'GET', `/api/products/${product.slug}`)).data.stock;
   await web.getByRole('button', { name: 'Add to cart' }).first().click();
   await web.waitForTimeout(1000);
   await web.goto(`${WEB}/cart`);
@@ -91,14 +92,16 @@ try {
 
   await admin.goto(`${ADMIN}/orders/${orderId}`);
   await admin.getByRole('button', { name: 'Issue refund' }).click();
+  assert.ok(await admin.getByLabel('Return items to stock').isChecked(), 'restock is ticked by default');
   await admin.getByRole('button', { name: /^Refund / }).click();
   await admin.getByText('Refund succeeded').first().waitFor({ timeout: 60_000 });
   const settled = (await api(ADMIN, 'GET', `/admin-api/admin/orders/${orderId}`, adminToken)).data;
   assert.equal(settled.status, 'REFUNDED');
+  assert.equal((await api(WEB, 'GET', `/api/products/${product.slug}`)).data.stock, stockBefore, 'refund returned the item to stock');
   await admin.reload();
   await admin.getByText('Refunded').first().waitFor();
   await shot(admin, 'admin-order-refunded');
-  step(`admin refunds order #${settled.number} from the dashboard; webhook settles it to REFUNDED`);
+  step(`admin refunds order #${settled.number} from the dashboard; webhook settles it to REFUNDED and the item is back in stock`);
   console.log('\nUI E2E PASSED');
 } finally {
   await api(ADMIN, 'PUT', '/admin-api/admin/settings/product-layout', adminToken, original);

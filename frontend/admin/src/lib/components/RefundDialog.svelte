@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { OrderDetail } from '@shop/api';
-	import { Alert, Button, Field, Input, Modal, Textarea, formatMoney } from '@shop/ui';
+	import { Alert, Button, Checkbox, Field, Input, Modal, Textarea, formatMoney } from '@shop/ui';
 	import { api } from '#lib/api.ts';
 	import { currencySymbol } from '#lib/format.ts';
 	import { amountText, parseAmount } from '#lib/money.ts';
@@ -12,6 +12,7 @@
 	const refundable = $derived(order.refundableCents);
 	let amount = $state('');
 	let reason = $state('');
+	let restock = $state(true);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -19,6 +20,7 @@
 		if (!open) return;
 		amount = amountText(order.refundableCents, order.currency);
 		reason = '';
+		restock = true;
 		error = null;
 	});
 
@@ -34,7 +36,7 @@
 		busy = true;
 		error = null;
 		try {
-			await api.admin.orders.refund(order.id, { amountCents: cents, reason: reason.trim() || null });
+			await api.admin.orders.refund(order.id, { amountCents: cents, reason: reason.trim() || null, restock: restock && !order.restocked });
 			open = false;
 			onrefunded();
 		} catch (e) {
@@ -66,6 +68,11 @@
 		<Field label="Reason" hint="Optional. Kept with the order’s refund history.">
 			<Textarea bind:value={reason} rows={2} placeholder="Item arrived damaged" />
 		</Field>
+		{#if order.restocked}
+			<p class="note">Items already returned to stock.</p>
+		{:else}
+			<Checkbox bind:checked={restock} description="Adds this order's items back to inventory once Stripe confirms the refund.">Return items to stock</Checkbox>
+		{/if}
 		<p class="remaining">
 			Remaining refundable after this refund:
 			<strong class="num">{money(Math.max(0, refundable - (amountError ? 0 : (cents ?? 0))))}</strong>
@@ -111,7 +118,8 @@
 	.summary .strong dt {
 		color: var(--color-text);
 	}
-	.remaining {
+	.remaining,
+	.note {
 		color: var(--color-text-muted);
 		font-size: var(--text-sm);
 	}

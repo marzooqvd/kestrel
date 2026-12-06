@@ -96,6 +96,7 @@ public class OrderService {
             refund.linkStripeRefund(stripeRefundId);
         }
         if (order.settleRefund(refund, outcome)) {
+            reservations.returnRefunded(order, refund);
             log.info("Refund {} of order {} {}; order is {}", refund.getId(), order.getNumber(), outcome, order.getStatus());
         }
     }
