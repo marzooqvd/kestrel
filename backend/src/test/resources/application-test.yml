@@ -1,5 +1,6 @@
 app:
   website-url: http://localhost:5173
+  refund-retry-interval: PT1H
   jwt:
     access-token-secret: test-access-secret-0123456789-0123456789
     access-token-ttl: 15m

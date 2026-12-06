@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -17,11 +19,15 @@ import org.junit.jupiter.api.Test;
 
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
+import com.example.shop.payment.PaymentGateway.CheckoutLine;
+import com.example.shop.payment.PaymentGateway.CheckoutRequest;
 import com.stripe.StripeClient;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 class StripePaymentGatewayTest {
+    private static final UUID REFUND_ID = UUID.fromString("0190f0a8-0000-7000-8000-000000000001");
+
     private record Reply(int status, String json) {
     }
 
@@ -38,8 +44,7 @@ class StripePaymentGatewayTest {
         stripe = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         stripe.createContext("/", this::answer);
         stripe.start();
-        gateway = new StripePaymentGateway(StripeClient.builder().setApiKey("sk_test_fake")
-                .setApiBase("http://localhost:" + stripe.getAddress().getPort()).build());
+        gateway = gateway("http://localhost:" + stripe.getAddress().getPort(), 5_000);
     }
 
     @AfterEach
@@ -63,6 +68,79 @@ class StripePaymentGatewayTest {
     private static String error(String type, String code) {
         return """
                 {"error": {"type": "%s", "code": %s, "message": "test"}}""".formatted(type, code == null ? "null" : "\"" + code + "\"");
+    }
+
+    private StripePaymentGateway gateway(String apiBase, int readTimeoutMillis) {
+        return new StripePaymentGateway(StripeClient.builder().setApiKey("sk_test_fake").setApiBase(apiBase)
+                .setReadTimeout(readTimeoutMillis).build());
+    }
+
+    @Test
+    void aRefundIsCreatedUnderAKeyDerivedFromOurRefundId() {
+        replies.put("POST /v1/refunds", new Reply(200, "{\"id\": \"re_1\", \"object\": \"refund\", \"status\": \"pending\"}"));
+
+        assertThat(gateway.createRefund("pi_1", 2_500, REFUND_ID)).isEqualTo("re_1");
+        Received request = received.getFirst();
+        assertThat(request.idempotencyKey()).isEqualTo("refund-" + REFUND_ID);
+        assertThat(request.body()).contains("payment_intent=pi_1", "amount=2500", "metadata[refundId]=" + REFUND_ID);
+    }
+
+    @Test
+    void aRefundStripeAnswersWithAClientErrorIsRejected() {
+        replies.put("POST /v1/refunds", new Reply(400, error("invalid_request_error", "charge_already_refunded")));
+
+        assertThatThrownBy(() -> gateway.createRefund("pi_1", 2_500, REFUND_ID))
+                .isInstanceOf(AppException.class).isNotInstanceOf(PaymentOutcomeUnknownException.class);
+    }
+
+    @Test
+    void aRefundWithoutAnAnswerHasAnUnknownOutcome() {
+        stripe.removeContext("/");
+        stripe.createContext("/", exchange -> {
+            try {
+                Thread.sleep(2_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+
+        assertThatThrownBy(() -> gateway("http://localhost:" + stripe.getAddress().getPort(), 200)
+                .createRefund("pi_1", 2_500, REFUND_ID)).isInstanceOf(PaymentOutcomeUnknownException.class);
+        assertThatThrownBy(() -> gateway("http://localhost:1", 200).createRefund("pi_1", 2_500, REFUND_ID))
+                .isInstanceOf(PaymentOutcomeUnknownException.class);
+    }
+
+    @Test
+    void aStripeServerErrorOrAConcurrentRetryHasAnUnknownOutcome() {
+        replies.put("POST /v1/refunds", new Reply(500, error("api_error", null)));
+        assertThatThrownBy(() -> gateway.createRefund("pi_1", 2_500, REFUND_ID)).isInstanceOf(PaymentOutcomeUnknownException.class);
+
+        replies.put("POST /v1/refunds", new Reply(409, error("idempotency_error", null)));
+        assertThatThrownBy(() -> gateway.createRefund("pi_1", 2_500, REFUND_ID)).isInstanceOf(PaymentOutcomeUnknownException.class);
+    }
+
+    @Test
+    void aFullRefundOfAPaymentIsKeyedByThePaymentIntent() {
+        replies.put("POST /v1/refunds", new Reply(200, "{\"id\": \"re_2\", \"object\": \"refund\", \"status\": \"pending\"}"));
+
+        gateway.refundInFull("pi_7");
+
+        Received request = received.getFirst();
+        assertThat(request.idempotencyKey()).isEqualTo("refund-in-full-pi_7");
+        assertThat(request.body()).contains("payment_intent=pi_7").doesNotContain("amount=");
+    }
+
+    @Test
+    void aCheckoutSessionCarriesItsExpiry() {
+        replies.put("POST /v1/checkout/sessions",
+                new Reply(200, "{\"id\": \"cs_1\", \"object\": \"checkout.session\", \"url\": \"https://checkout.stripe.com/c/pay/cs_1\"}"));
+        Instant expiresAt = Instant.parse("2026-12-07T12:31:00Z");
+
+        gateway.createCheckoutSession(new CheckoutRequest(REFUND_ID, "cus_1", "usd",
+                List.of(new CheckoutLine("Kettle", null, 2_000, 1)), "https://shop.test/ok", "https://shop.test/cart", expiresAt));
+
+        assertThat(received.getFirst().body()).contains("expires_at=" + expiresAt.getEpochSecond());
     }
 
     @Test

@@ -57,8 +57,13 @@ public class StripePaymentGateway implements PaymentGateway {
             return call.run();
         } catch (StripeException e) {
             log.error("Stripe {} failed: {} (request {})", what, e.getMessage(), e.getRequestId());
-            throw new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR);
+            throw rejected(e) ? new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR) : new PaymentOutcomeUnknownException();
         }
+    }
+
+    private static boolean rejected(StripeException e) {
+        Integer status = e.getStatusCode();
+        return status != null && status >= 400 && status < 500 && status != 409;
     }
 
     private static RequestOptions idempotent(String key) {

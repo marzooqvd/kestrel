@@ -30,6 +30,7 @@ app:
   website-url: ${WEBSITE_URL:http://localhost:5173}
   cors-origins: http://localhost:5173,http://localhost:5174
   store-currency: usd
+  refund-retry-interval: PT1M
   jwt:
     access-token-secret: ${JWT_ACCESS_SECRET}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}

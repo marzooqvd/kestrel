@@ -145,14 +145,13 @@ public class Order {
         return refund;
     }
 
-    /** Stripe is the source of truth: a refund we marked FAILED after an ambiguous error still counts if Stripe made it. */
     boolean settleRefund(Refund refund, Refund.Status outcome) {
-        if (outcome == Refund.Status.PENDING || refund.getStatus() == outcome || refund.getStatus() == Refund.Status.SUCCEEDED) {
+        if (refund.getStatus() != Refund.Status.PENDING || outcome == Refund.Status.PENDING) {
             return false;
         }
         refund.settle(outcome);
         if (outcome == Refund.Status.SUCCEEDED) {
-            refundedCents = Math.min(totalCents, refundedCents + refund.getAmountCents());
+            refundedCents += refund.getAmountCents();
             status = refundedCents == totalCents ? OrderStatus.REFUNDED : OrderStatus.PARTIALLY_REFUNDED;
         }
         return true;
