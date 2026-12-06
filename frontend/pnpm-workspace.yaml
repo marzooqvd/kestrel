@@ -1,0 +1,6 @@
+packages:
+  - '*'
+engineStrict: true
+minimumReleaseAgeExclude:
+  - '@fontsource-variable/fraunces@5.3.1'
+  - '@fontsource-variable/geist@5.3.1'
