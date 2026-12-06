@@ -21,6 +21,7 @@ import com.example.shop.order.OrderDtos.OrderDetail;
 import com.example.shop.order.OrderService;
 import com.example.shop.payment.PaymentGateway;
 import com.example.shop.storage.StorageService;
+import com.example.shop.user.ProfileService;
 import com.example.shop.user.User;
 import com.example.shop.user.UserRepository;
 import com.example.shop.user.UserResponse;
@@ -90,9 +91,7 @@ public class DataRequestProcessor {
         if (customerId != null) {
             gateway.listCards(customerId).forEach(card -> gateway.detachCard(customerId, card.id()));
         }
-        if (user.getAvatarKey() != null) {
-            storage.delete(user.getAvatarKey());
-        }
+        storage.deleteAllUnder(AppProperties.S3.PUBLIC_PREFIX + ProfileService.avatarFolder(userId) + "/");
         storage.deleteAllUnder(exportFolder(userId));
         tx.executeWithoutResult(s -> {
             users.findById(userId).orElseThrow().anonymize();

@@ -3,6 +3,7 @@ package com.example.shop.storage;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,17 +13,16 @@ import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
 
-import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 /** S3 (LocalStack in dev). Keys under public/ are world-readable; everything else is reached through presigned URLs. */
-@Slf4j
 @Service
 public class StorageService {
     private final S3Client s3;
@@ -98,18 +98,11 @@ public class StorageService {
         s3.deleteObject(b -> b.bucket(config.bucket()).key(key));
     }
 
-    public void deleteAllUnder(String prefix) {
-        s3.listObjectsV2Paginator(b -> b.bucket(config.bucket()).prefix(prefix)).contents().forEach(object -> delete(object.key()));
+    public List<String> keysUnder(String prefix) {
+        return s3.listObjectsV2Paginator(b -> b.bucket(config.bucket()).prefix(prefix)).contents().stream().map(S3Object::key).toList();
     }
 
-    public void deleteQuietly(String key) {
-        if (key == null) {
-            return;
-        }
-        try {
-            delete(key);
-        } catch (RuntimeException e) {
-            log.warn("Could not delete s3://{}/{}: {}", config.bucket(), key, e.getMessage());
-        }
+    public void deleteAllUnder(String prefix) {
+        keysUnder(prefix).forEach(this::delete);
     }
 }

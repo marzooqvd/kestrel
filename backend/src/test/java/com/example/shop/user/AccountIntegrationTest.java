@@ -201,6 +201,24 @@ class AccountIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void replacingAnAvatarWhoseOldFileCannotBeDeletedFailsAndErasureStillRemovesEveryFile() throws Exception {
+        String first = uploadAvatar(customer);
+        doThrow(SdkClientException.create("S3 is unreachable")).when(storage).delete(anyString());
+        try {
+            mvc.perform(customer.auth(multipart(HttpMethod.PUT, "/me/avatar").file(new MockMultipartFile("file", PNG))))
+                    .andExpect(status().is5xxServerError());
+        } finally {
+            doCallRealMethod().when(storage).delete(anyString());
+        }
+        mvc.perform(customer.auth(get("/me"))).andExpect(jsonPath("$.avatarUrl").value(first));
+
+        awaitCompleted(customer, createDataRequest(customer, "DELETE"));
+
+        assertThat(fetch(first).statusCode()).isEqualTo(404);
+        assertThat(storage.keysUnder("public/avatars/" + customer.userId() + "/")).isEmpty();
+    }
+
+    @Test
     void anErasureThatCannotDeleteStoredFilesFailsAndCanBeRequestedAgain() throws Exception {
         String avatarUrl = uploadAvatar(customer);
         String exportUrl = JsonPath.read(awaitCompleted(customer, createDataRequest(customer, "EXPORT")), "$.downloadUrl");

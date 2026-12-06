@@ -54,11 +54,16 @@ public class ProfileService {
 
     public UserResponse setAvatar(UUID userId, MultipartFile file) {
         User user = find(userId);
-        String previous = user.getAvatarKey();
-        user.setAvatarKey(storage.putPublicImage("avatars", file));
-        UserResponse response = UserResponse.of(users.saveAndFlush(user), props.s3());
-        storage.deleteQuietly(previous);
-        return response;
+        String uploaded = storage.putPublicImage(avatarFolder(userId), file);
+        if (user.getAvatarKey() != null) {
+            storage.delete(user.getAvatarKey());
+        }
+        user.setAvatarKey(uploaded);
+        return UserResponse.of(users.saveAndFlush(user), props.s3());
+    }
+
+    public static String avatarFolder(UUID userId) {
+        return "avatars/" + userId;
     }
 
     private User find(UUID userId) {
