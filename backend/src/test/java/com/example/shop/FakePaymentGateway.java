@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Primary;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
 import com.example.shop.payment.PaymentGateway;
+import com.example.shop.payment.PaymentOutcomeUnknownException;
 
 /** Stands in for Stripe and records what the shop sent it. */
 @Primary
@@ -18,13 +19,22 @@ public class FakePaymentGateway implements PaymentGateway {
     public final List<CheckoutRequest> checkouts = new CopyOnWriteArrayList<>();
     public final List<String> expiredSessions = new CopyOnWriteArrayList<>();
     public final List<CreatedRefund> createdRefunds = new CopyOnWriteArrayList<>();
+    public final List<RefundAttempt> refundAttempts = new CopyOnWriteArrayList<>();
+    public final List<String> refundedInFull = new CopyOnWriteArrayList<>();
     public final Map<String, List<RefundState>> refundsByCharge = new ConcurrentHashMap<>();
     public final Map<String, List<SavedCard>> cardsByCustomer = new ConcurrentHashMap<>();
     public volatile boolean failCheckout;
-    public volatile boolean failRefund;
+    public volatile RefundFailure refundFailure;
     public volatile boolean sessionsComplete;
 
     public record CreatedRefund(String stripeRefundId, String paymentIntentId, long amountCents, UUID refundId) {
+    }
+
+    public record RefundAttempt(String paymentIntentId, UUID refundId) {
+    }
+
+    public enum RefundFailure {
+        REJECTED, TIMEOUT_AFTER_STRIPE_REFUNDED
     }
 
     @Override
@@ -72,13 +82,26 @@ public class FakePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public String createRefund(String paymentIntentId, long amountCents, UUID refundId) {
-        if (failRefund) {
+    public synchronized String createRefund(String paymentIntentId, long amountCents, UUID refundId) {
+        refundAttempts.add(new RefundAttempt(paymentIntentId, refundId));
+        if (refundFailure == RefundFailure.REJECTED) {
             throw new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR);
         }
-        String id = "re_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
-        createdRefunds.add(new CreatedRefund(id, paymentIntentId, amountCents, refundId));
-        return id;
+        CreatedRefund refund = createdRefunds.stream().filter(r -> r.refundId().equals(refundId)).findFirst().orElseGet(() -> {
+            CreatedRefund created = new CreatedRefund("re_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20),
+                    paymentIntentId, amountCents, refundId);
+            createdRefunds.add(created);
+            return created;
+        });
+        if (refundFailure == RefundFailure.TIMEOUT_AFTER_STRIPE_REFUNDED) {
+            throw new PaymentOutcomeUnknownException();
+        }
+        return refund.stripeRefundId();
+    }
+
+    @Override
+    public void refundInFull(String paymentIntentId) {
+        refundedInFull.add(paymentIntentId);
     }
 
     @Override

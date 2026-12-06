@@ -39,14 +39,14 @@ import jakarta.persistence.EntityManager;
 @Import({ TestcontainersConfiguration.class, JpaConfig.class })
 class UserRepositoryTest {
 
-    // Field injection: fine in tests, avoid it in application code (use
-    // constructors there).
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final EntityManager entityManager;
 
-    // Low-level JPA handle, used here to flush, clear the cache, and run raw SQL.
     @Autowired
-    private EntityManager entityManager;
+    UserRepositoryTest(UserRepository userRepository, EntityManager entityManager) {
+        this.userRepository = userRepository;
+        this.entityManager = entityManager;
+    }
 
     @Test
     @DisplayName("save() generates a UUID and fills the audit timestamps")
@@ -76,13 +76,13 @@ class UserRepositoryTest {
     }
 
     @Test
-    @DisplayName("delete() soft-deletes: hidden from queries, row still in the table")
-    void deleteIsSoft() {
+    @DisplayName("anonymize() soft-deletes: hidden from queries, row still in the table")
+    void anonymizeIsASoftDelete() {
         User saved = userRepository.saveAndFlush(newUser("ali@example.com"));
 
-        userRepository.delete(saved);
-        userRepository.flush(); // run the @SQLDelete UPDATE now
-        entityManager.clear(); // forget cached entities so the next read really hits the DB
+        saved.anonymize();
+        userRepository.flush();
+        entityManager.clear();
 
         // 1. Through the repository the user is gone (@SQLRestriction adds "deleted_at
         // IS NULL").

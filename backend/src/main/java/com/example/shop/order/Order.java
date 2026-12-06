@@ -130,13 +130,19 @@ public class Order {
         status = target;
     }
 
-    /** Pending refunds count against the balance so two quick requests can't refund more than was paid. */
+    public long refundableCents() {
+        if (!status.isRefundable() || stripePaymentIntentId == null) {
+            return 0;
+        }
+        long pending = refunds.stream().filter(r -> r.getStatus() == Refund.Status.PENDING).mapToLong(Refund::getAmountCents).sum();
+        return totalCents - refundedCents - pending;
+    }
+
     Refund requestRefund(long amountCents, String reason, UUID requestedBy) {
         if (!status.isRefundable() || stripePaymentIntentId == null) {
             throw new AppException(ErrorCode.REFUND_NOT_ALLOWED, "A " + status + " order can't be refunded");
         }
-        long pending = refunds.stream().filter(r -> r.getStatus() == Refund.Status.PENDING).mapToLong(Refund::getAmountCents).sum();
-        long available = totalCents - refundedCents - pending;
+        long available = refundableCents();
         if (amountCents > available) {
             throw new AppException(ErrorCode.REFUND_NOT_ALLOWED, "At most " + available + " can be refunded");
         }
@@ -145,14 +151,13 @@ public class Order {
         return refund;
     }
 
-    /** Stripe is the source of truth: a refund we marked FAILED after an ambiguous error still counts if Stripe made it. */
     boolean settleRefund(Refund refund, Refund.Status outcome) {
-        if (outcome == Refund.Status.PENDING || refund.getStatus() == outcome || refund.getStatus() == Refund.Status.SUCCEEDED) {
+        if (refund.getStatus() != Refund.Status.PENDING || outcome == Refund.Status.PENDING) {
             return false;
         }
         refund.settle(outcome);
         if (outcome == Refund.Status.SUCCEEDED) {
-            refundedCents = Math.min(totalCents, refundedCents + refund.getAmountCents());
+            refundedCents += refund.getAmountCents();
             status = refundedCents == totalCents ? OrderStatus.REFUNDED : OrderStatus.PARTIALLY_REFUNDED;
         }
         return true;

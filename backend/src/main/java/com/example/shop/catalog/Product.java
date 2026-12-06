@@ -26,6 +26,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class Product extends BaseEntity {
+    public static final int LOW_STOCK_THRESHOLD = 5;
+
     private UUID categoryId;
     private String name;
     private String slug;
@@ -34,7 +36,7 @@ public class Product extends BaseEntity {
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(length = 3)
-    private String currency = "usd";
+    private String currency;
 
     private int stock;
 
@@ -50,6 +52,10 @@ public class Product extends BaseEntity {
 
     @Column(name = "is_active")
     private boolean active = true;
+
+    public boolean isLowStock() {
+        return stock > 0 && stock <= LOW_STOCK_THRESHOLD;
+    }
 
     public String firstImage() {
         return images.isEmpty() ? null : images.getFirst();

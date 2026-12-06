@@ -29,6 +29,8 @@ server:
 app:
   website-url: ${WEBSITE_URL:http://localhost:5173}
   cors-origins: http://localhost:5173,http://localhost:5174
+  store-currency: usd
+  refund-retry-interval: PT1M
   jwt:
     access-token-secret: ${JWT_ACCESS_SECRET}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
@@ -36,7 +38,7 @@ app:
   stripe:
     secret-key: ${STRIPE_SECRET_KEY}
     publishable-key: ${STRIPE_PUBLISHABLE_KEY}
-    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET}
   s3:
     endpoint: ${S3_ENDPOINT}
     bucket: ${S3_BUCKET}

@@ -17,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -26,6 +27,7 @@ import com.example.shop.catalog.Category;
 import com.example.shop.catalog.CategoryRepository;
 import com.example.shop.catalog.Product;
 import com.example.shop.catalog.ProductRepository;
+import com.example.shop.storage.StorageService;
 import com.example.shop.user.User;
 import com.example.shop.user.UserRepository;
 import com.example.shop.user.UserRole;
@@ -45,6 +47,9 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected FakePaymentGateway stripe;
+
+    @MockitoSpyBean
+    protected StorageService storage;
 
     @Value("${app.stripe.webhook-secret}")
     private String webhookSecret;
@@ -81,6 +86,7 @@ public abstract class IntegrationTest {
         product.setName(unique("Item"));
         product.setSlug(unique("item"));
         product.setPriceCents(priceCents);
+        product.setCurrency("usd");
         product.setStock(stock);
         product.setCategoryId(category.getId());
         product.getImages().add("https://img.test/item.jpg");

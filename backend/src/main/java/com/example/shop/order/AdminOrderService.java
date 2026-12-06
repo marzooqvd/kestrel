@@ -28,6 +28,8 @@ public class AdminOrderService {
     private final RefundRepository refunds;
     private final PaymentGateway gateway;
     private final TransactionTemplate tx;
+    private final StockReservations reservations;
+    private final RefundSender refundSender;
 
     @Transactional(readOnly = true)
     public PageResponse<OrderSummary> list(OrderStatus status, String q, Integer page, Integer size) {
@@ -71,38 +73,22 @@ public class AdminOrderService {
         }
         return tx.execute(s -> {
             Order order = orders.lockById(id).orElseThrow(() -> notFound());
-            // The expired-session webhook may have cancelled it while we talked to Stripe; that is the outcome we wanted.
-            if (!(target == OrderStatus.CANCELLED && order.getStatus() == OrderStatus.CANCELLED)) {
+            if (target != OrderStatus.CANCELLED) {
                 order.moveManuallyTo(target);
+            } else if (!reservations.cancelUnpaid(order) && order.getStatus() != OrderStatus.CANCELLED) {
+                throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION, order.getStatus(), target);
             }
             return OrderDetail.of(order);
         });
     }
 
-    /**
-     * The refund row is committed before Stripe is called, so a webhook that beats our own write can still match
-     * it through the refund id in Stripe's metadata.
-     */
     public RefundResponse refund(UUID orderId, long amountCents, String reason, UUID adminId) {
-        record Requested(UUID refundId, String paymentIntentId) {
-        }
-        Requested requested = tx.execute(s -> {
+        RefundSender.Unsent refund = tx.execute(s -> {
             Order order = orders.lockById(orderId).orElseThrow(() -> notFound());
-            Refund refund = refunds.save(order.requestRefund(amountCents, reason, adminId));
-            return new Requested(refund.getId(), order.getStripePaymentIntentId());
+            return RefundSender.Unsent.of(refunds.save(order.requestRefund(amountCents, reason, adminId)));
         });
-        try {
-            String stripeRefundId = gateway.createRefund(requested.paymentIntentId(), amountCents, requested.refundId());
-            tx.executeWithoutResult(s -> refunds.findById(requested.refundId()).orElseThrow().linkStripeRefund(stripeRefundId));
-        } catch (AppException e) {
-            tx.executeWithoutResult(s -> {
-                Order order = orders.lockById(orderId).orElseThrow();
-                order.getRefunds().stream().filter(r -> r.getId().equals(requested.refundId())).findFirst()
-                        .ifPresent(r -> order.settleRefund(r, Refund.Status.FAILED));
-            });
-            throw e;
-        }
-        return tx.execute(s -> RefundResponse.of(refunds.findById(requested.refundId()).orElseThrow()));
+        refundSender.send(refund);
+        return tx.execute(s -> RefundResponse.of(refunds.findById(refund.refundId()).orElseThrow()));
     }
 
     private static AppException notFound() {

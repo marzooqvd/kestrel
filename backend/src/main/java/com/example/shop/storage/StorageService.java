@@ -94,13 +94,20 @@ public class StorageService {
                 .url().toString();
     }
 
-    /** Best effort: a leftover object is harmless, a failed request because of one is not. */
+    public void delete(String key) {
+        s3.deleteObject(b -> b.bucket(config.bucket()).key(key));
+    }
+
+    public void deleteAllUnder(String prefix) {
+        s3.listObjectsV2Paginator(b -> b.bucket(config.bucket()).prefix(prefix)).contents().forEach(object -> delete(object.key()));
+    }
+
     public void deleteQuietly(String key) {
         if (key == null) {
             return;
         }
         try {
-            s3.deleteObject(b -> b.bucket(config.bucket()).key(key));
+            delete(key);
         } catch (RuntimeException e) {
             log.warn("Could not delete s3://{}/{}: {}", config.bucket(), key, e.getMessage());
         }

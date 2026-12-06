@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.example.shop.auth.FitsBcrypt;
 import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
@@ -28,7 +29,7 @@ public class ProfileService {
     public record ProfileRequest(@NotBlank @Size(max = 100) String firstName, @NotBlank @Size(max = 100) String lastName) {
     }
 
-    public record PasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 8, max = 72) String newPassword) {
+    public record PasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 8) @FitsBcrypt String newPassword) {
     }
 
     @Transactional(readOnly = true)

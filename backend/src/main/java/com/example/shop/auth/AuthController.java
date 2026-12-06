@@ -42,6 +42,9 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(@CookieValue(name = COOKIE, required = false) String token) {
+        if (token == null) {
+            return ResponseEntity.noContent().build();
+        }
         return withCookie(HttpStatus.OK, authService.refresh(token));
     }
 
@@ -58,7 +61,7 @@ public class AuthController {
     }
 
     private static String cookie(String value, Duration maxAge) {
-        return ResponseCookie.from(COOKIE, value).httpOnly(true).sameSite("Strict").path(COOKIE_PATH).maxAge(maxAge)
+        return ResponseCookie.from(COOKIE, value).httpOnly(true).secure(true).sameSite("Strict").path(COOKIE_PATH).maxAge(maxAge)
                 .build().toString();
     }
 }

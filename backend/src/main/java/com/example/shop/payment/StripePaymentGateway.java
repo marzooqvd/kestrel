@@ -3,6 +3,7 @@ package com.example.shop.payment;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.example.shop.common.config.AppProperties;
@@ -37,8 +38,13 @@ public class StripePaymentGateway implements PaymentGateway {
 
     private final StripeClient stripe;
 
+    @Autowired
     public StripePaymentGateway(AppProperties props) {
-        this.stripe = new StripeClient(props.stripe().secretKey());
+        this(new StripeClient(props.stripe().secretKey()));
+    }
+
+    StripePaymentGateway(StripeClient stripe) {
+        this.stripe = stripe;
     }
 
     @FunctionalInterface
@@ -51,8 +57,13 @@ public class StripePaymentGateway implements PaymentGateway {
             return call.run();
         } catch (StripeException e) {
             log.error("Stripe {} failed: {} (request {})", what, e.getMessage(), e.getRequestId());
-            throw new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR);
+            throw rejected(e) ? new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR) : new PaymentOutcomeUnknownException();
         }
+    }
+
+    private static boolean rejected(StripeException e) {
+        Integer status = e.getStatusCode();
+        return status != null && status >= 400 && status < 500 && status != 409;
     }
 
     private static RequestOptions idempotent(String key) {
@@ -89,16 +100,17 @@ public class StripePaymentGateway implements PaymentGateway {
 
     @Override
     public boolean detachCard(String customerId, String paymentMethodId) {
-        PaymentMethod pm;
-        try {
-            pm = stripe.v1().paymentMethods().retrieve(paymentMethodId);
-        } catch (InvalidRequestException e) {
-            return false; // no such payment method
-        } catch (StripeException e) {
-            log.error("Stripe retrieve payment method failed: {} (request {})", e.getMessage(), e.getRequestId());
-            throw new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR);
-        }
-        if (!customerId.equals(pm.getCustomer())) {
+        PaymentMethod pm = call("retrieve payment method", () -> {
+            try {
+                return stripe.v1().paymentMethods().retrieve(paymentMethodId);
+            } catch (InvalidRequestException e) {
+                if ("resource_missing".equals(e.getCode())) {
+                    return null;
+                }
+                throw e;
+            }
+        });
+        if (pm == null || !customerId.equals(pm.getCustomer())) {
             return false;
         }
         call("detach card", () -> stripe.v1().paymentMethods().detach(paymentMethodId));
@@ -124,7 +136,8 @@ public class StripePaymentGateway implements PaymentGateway {
                         .addAllowRedisplayFilter(AllowRedisplayFilter.UNSPECIFIED)
                         .build())
                 .setSuccessUrl(request.successUrl())
-                .setCancelUrl(request.cancelUrl());
+                .setCancelUrl(request.cancelUrl())
+                .setExpiresAt(request.expiresAt().getEpochSecond());
         for (CheckoutLine line : request.lines()) {
             PriceData.ProductData.Builder product = PriceData.ProductData.builder().setName(line.name());
             if (line.imageUrl() != null && line.imageUrl().startsWith("https://")) {
@@ -161,6 +174,13 @@ public class StripePaymentGateway implements PaymentGateway {
                 .putMetadata("refundId", refundId.toString())
                 .build();
         return call("create refund", () -> stripe.v1().refunds().create(params, idempotent("refund-" + refundId)).getId());
+    }
+
+    @Override
+    public void refundInFull(String paymentIntentId) {
+        RefundCreateParams params = RefundCreateParams.builder().setPaymentIntent(paymentIntentId).build();
+        call("refund payment in full",
+                () -> stripe.v1().refunds().create(params, idempotent("refund-in-full-" + paymentIntentId)));
     }
 
     @Override

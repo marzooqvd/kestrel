@@ -194,6 +194,30 @@ class CatalogIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void lowStockMeansOneToFiveLeft() throws Exception {
+        for (int stock : new int[] { 0, 1, 5, 6 }) {
+            mvc.perform(get("/products/{slug}", newProduct(1_000, stock).getSlug()))
+                    .andExpect(jsonPath("$.stock").value(stock))
+                    .andExpect(jsonPath("$.lowStock").value(stock == 1 || stock == 5));
+        }
+    }
+
+    @Test
+    void productsArePricedInTheStoreCurrencyOnly() throws Exception {
+        Cat top = category(unique("Toys"), null, 0);
+        String euroKite = productJson(unique("Kite"), 1_500, 2, top.id(), true, "Flies").replace("\"usd\"", "\"eur\"");
+        mvc.perform(manager.auth(post("/admin/products")).contentType(MediaType.APPLICATION_JSON).content(euroKite))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(4006));
+
+        String slug = product(unique("Yoyo"), 500, 2, top.id(), true, "Spins");
+        String id = JsonPath.read(json(mvc.perform(get("/products/{slug}", slug)).andReturn()), "$.id");
+        mvc.perform(manager.auth(put("/admin/products/{id}", id)).contentType(MediaType.APPLICATION_JSON)
+                .content(productJson(unique("Yoyo"), 500, 2, top.id(), true, "Spins").replace("\"usd\"", "\"gbp\"")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(4006));
+        mvc.perform(get("/products/{slug}", slug)).andExpect(jsonPath("$.currency").value("usd"));
+    }
+
+    @Test
     void adminSeesInactiveProductsAndSoftDeleteHidesThem() throws Exception {
         Cat top = category(unique("Office"), null, 0);
         String tag = unique("desk");

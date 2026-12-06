@@ -1,6 +1,5 @@
 package com.example.shop.order;
 
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,10 +18,6 @@ import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * Verifies, de-duplicates and dispatches Stripe events. The payload is read as a JSON tree rather than through
- * Stripe's typed models so events keep parsing whatever API version the account sends them in.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -67,32 +62,24 @@ public class StripeWebhookService {
     }
 
     private void verify(String payload, String signature) {
-        String secret = props.stripe().webhookSecret();
-        if (secret == null || secret.isBlank()) {
-            log.error("STRIPE_WEBHOOK_SECRET is not set; rejecting webhook");
-            throw new AppException(ErrorCode.INVALID_WEBHOOK_SIGNATURE);
-        }
         if (signature == null) {
             throw new AppException(ErrorCode.INVALID_WEBHOOK_SIGNATURE);
         }
         try {
-            Webhook.Signature.verifyHeader(payload, signature, secret, Webhook.DEFAULT_TOLERANCE);
+            Webhook.Signature.verifyHeader(payload, signature, props.stripe().webhookSecret(), Webhook.DEFAULT_TOLERANCE);
         } catch (SignatureVerificationException e) {
             throw new AppException(ErrorCode.INVALID_WEBHOOK_SIGNATURE);
         }
     }
 
-    /** Newer API versions nest shipping under collected_information; older ones have it at the top. */
     private static Address shipping(JsonNode session) {
-        for (String path : List.of("/collected_information/shipping_details", "/shipping_details", "/customer_details")) {
-            JsonNode details = session.at(path);
-            JsonNode a = details.at("/address");
-            if (a.isObject()) {
-                return new Address(text(details, "/name"), text(a, "/line1"), text(a, "/line2"), text(a, "/city"),
-                        text(a, "/state"), text(a, "/postal_code"), text(a, "/country"));
-            }
+        JsonNode details = session.at("/collected_information/shipping_details");
+        JsonNode a = details.at("/address");
+        if (!a.isObject()) {
+            return null;
         }
-        return null;
+        return new Address(text(details, "/name"), text(a, "/line1"), text(a, "/line2"), text(a, "/city"),
+                text(a, "/state"), text(a, "/postal_code"), text(a, "/country"));
     }
 
     static String text(JsonNode node, String pointer) {

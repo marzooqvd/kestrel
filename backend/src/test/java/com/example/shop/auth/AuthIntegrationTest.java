@@ -3,6 +3,7 @@ package com.example.shop.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,7 +38,7 @@ class AuthIntegrationTest extends IntegrationTest {
                 .andReturn();
 
         String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
-        assertThat(setCookie).contains("refresh_token=", "HttpOnly", "SameSite=Strict", "Path=/api/auth");
+        assertThat(setCookie).contains("refresh_token=", "HttpOnly", "Secure", "SameSite=Strict", "Path=/api/auth");
 
         Login login = toLogin(result, email);
         mvc.perform(login.auth(get("/admin/stats"))).andExpect(status().isForbidden());
@@ -56,6 +57,22 @@ class AuthIntegrationTest extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(1001))
                 .andExpect(jsonPath("$.errors[0].field").value("password"));
+    }
+
+    @Test
+    void passwordsLongerThanBcryptsSeventyTwoBytesAreRejected() throws Exception {
+        String eightyBytes = "é".repeat(40);
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                {"firstName": "A", "lastName": "B", "email": "%s", "password": "%s"}""".formatted(unique("long") + "@example.com", eightyBytes)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1001))
+                .andExpect(jsonPath("$.errors[0].field").value("password"));
+
+        Login existing = signUp(UserRole.CUSTOMER);
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email": "%s", "password": "%s"}""".formatted(existing.email(), "x".repeat(100))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(2001));
     }
 
     @Test
@@ -108,7 +125,15 @@ class AuthIntegrationTest extends IntegrationTest {
                 .andExpect(status().isNoContent())
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Max-Age=0")));
         refresh(login.refreshToken()).andExpect(status().isUnauthorized());
-        mvc.perform(post("/auth/refresh")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aGuestRefreshIsNoContentButABadCookieIs401() throws Exception {
+        mvc.perform(post("/auth/refresh"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                .andExpect(content().string(""));
+        refresh("not-a-token").andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2004));
     }
 
     @Test

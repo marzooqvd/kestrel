@@ -35,6 +35,7 @@ public enum ErrorCode {
     INVALID_PARENT_CATEGORY(4003, HttpStatus.BAD_REQUEST, "A parent must be a top-level category"),
     CATEGORY_NOT_EMPTY(4004, HttpStatus.CONFLICT, "Category still has products or subcategories"),
     INVALID_LAYOUT(4005, HttpStatus.BAD_REQUEST, "Invalid layout: %s"),
+    CURRENCY_NOT_SUPPORTED(4006, HttpStatus.BAD_REQUEST, "Prices must be in the store currency, %s"),
 
     // 5000–5999 cart and wishlist
     INSUFFICIENT_STOCK(5001, HttpStatus.CONFLICT, "Only %d of %s left in stock"),

@@ -7,6 +7,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,7 +17,11 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.shop.auth.AuthDtos.AuthResponse;
 import com.example.shop.auth.AuthDtos.LoginRequest;
@@ -37,12 +42,15 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AuthService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final TransactionDefinition OWN_TRANSACTION =
+            new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
     private final UserRepository users;
     private final RefreshTokenRepository tokens;
     private final PasswordEncoder passwordEncoder;
     private final JwtEncoder jwtEncoder;
     private final AppProperties props;
+    private final PlatformTransactionManager transactionManager;
 
     /** The response body plus the raw refresh token the controller puts in the cookie. */
     public record Session(AuthResponse response, String refreshToken) {
@@ -69,26 +77,29 @@ public class AuthService {
         return startSession(user, UUID.randomUUID(), null);
     }
 
-    /** The 401 thrown on reuse must not roll back the family revocation. */
-    @Transactional(noRollbackFor = AppException.class)
     public Session refresh(String rawToken) {
-        RefreshToken token = rawToken == null ? null : tokens.findByTokenHash(hash(rawToken)).orElse(null);
+        return new TransactionTemplate(transactionManager, OWN_TRANSACTION).execute(status -> rotate(rawToken))
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_REFRESH_TOKEN));
+    }
+
+    private Optional<Session> rotate(String rawToken) {
+        RefreshToken token = tokens.findByTokenHash(hash(rawToken)).orElse(null);
         if (token == null) {
-            throw new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
+            return Optional.empty();
         }
         if (token.getRevokedAt() != null) {
             if (token.getReplacedBy() != null) {
                 log.warn("Refresh token reuse for user {}, revoking family {}", token.getUserId(), token.getFamilyId());
                 tokens.revokeFamily(token.getFamilyId(), Instant.now());
             }
-            throw new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
+            return Optional.empty();
         }
         User user = users.findById(token.getUserId()).filter(User::isActive).orElse(null);
         if (token.getExpiresAt().isBefore(Instant.now()) || user == null) {
             tokens.revokeFamily(token.getFamilyId(), Instant.now());
-            throw new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
+            return Optional.empty();
         }
-        return startSession(user, token.getFamilyId(), token);
+        return Optional.of(startSession(user, token.getFamilyId(), token));
     }
 
     @Transactional

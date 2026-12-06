@@ -1,6 +1,9 @@
 package com.example.shop.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -19,20 +22,32 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.shop.IntegrationTest;
 import com.example.shop.catalog.Product;
 import com.example.shop.payment.PaymentGateway.SavedCard;
+import com.example.shop.privacy.DataRequest;
+import com.example.shop.privacy.DataRequestService;
 import com.jayway.jsonpath.JsonPath;
+
+import software.amazon.awssdk.core.exception.SdkClientException;
 
 import jakarta.servlet.http.Cookie;
 
 class AccountIntegrationTest extends IntegrationTest {
     private static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
     private static final HttpClient HTTP = HttpClient.newHttpClient();
+
+    @Autowired
+    private DataRequestService dataRequests;
+
+    @Autowired
+    private TransactionTemplate tx;
 
     private Login customer;
 
@@ -55,21 +70,29 @@ class AccountIntegrationTest extends IntegrationTest {
         return JsonPath.read(body, "$.id");
     }
 
-    /** Polls until the async worker finishes, returning the request's JSON. */
-    private String awaitCompleted(Login login, String requestId) throws Exception {
+    private String awaitFinished(Login login, String requestId) throws Exception {
         for (int attempt = 0; attempt < 100; attempt++) {
             String list = json(mvc.perform(login.auth(get("/me/data-requests"))).andReturn());
             List<String> statuses = JsonPath.read(list, "$[?(@.id == '%s')].status".formatted(requestId));
-            if (statuses.contains("FAILED")) {
-                throw new AssertionError("Data request failed: " + list);
-            }
-            if (statuses.contains("COMPLETED")) {
+            if (statuses.contains("COMPLETED") || statuses.contains("FAILED")) {
                 List<Object> match = JsonPath.read(list, "$[?(@.id == '%s')]".formatted(requestId));
                 return JsonPath.parse(match.getFirst()).jsonString();
             }
             Thread.sleep(100);
         }
-        throw new AssertionError("Data request " + requestId + " did not complete");
+        throw new AssertionError("Data request " + requestId + " did not finish");
+    }
+
+    private String awaitCompleted(Login login, String requestId) throws Exception {
+        String request = awaitFinished(login, requestId);
+        assertThat((String) JsonPath.read(request, "$.status")).as(request).isEqualTo("COMPLETED");
+        return request;
+    }
+
+    private String uploadAvatar(Login login) throws Exception {
+        return JsonPath.read(json(mvc.perform(login.auth(multipart(HttpMethod.PUT, "/me/avatar")
+                .file(new MockMultipartFile("file", "me.png", "image/png", PNG)))).andExpect(status().isOk()).andReturn()),
+                "$.avatarUrl");
     }
 
     @Test
@@ -87,6 +110,16 @@ class AccountIntegrationTest extends IntegrationTest {
                 .content("{\"currentPassword\": \"%s\", \"newPassword\": \"new-password-1\"}".formatted(PASSWORD)))
                 .andExpect(status().isNoContent());
         login(customer.email(), "new-password-1");
+
+        mvc.perform(customer.auth(post("/me/password")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\": \"new-password-1\", \"newPassword\": \"%s\"}".formatted("é".repeat(37))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1001))
+                .andExpect(jsonPath("$.errors[0].field").value("newPassword"));
+        mvc.perform(customer.auth(post("/me/password")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\": \"%s\", \"newPassword\": \"new-password-2\"}".formatted("x".repeat(100))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(3002));
     }
 
     @Test
@@ -135,6 +168,21 @@ class AccountIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void aRequestCreatedInsideALongerTransactionIsProcessedOnceItCommits() throws Exception {
+        String requestId = tx.execute(status -> {
+            String id = dataRequests.create(customer.userId(), DataRequest.Type.EXPORT).id().toString();
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return id;
+        });
+
+        awaitCompleted(customer, requestId);
+    }
+
+    @Test
     void exportWritesAPrivateJsonFileBehindAPresignedUrl() throws Exception {
         Product lamp = newProduct(4_500, 3);
         mvc.perform(customer.auth(put("/wishlist/{id}", lamp.getId()))).andExpect(status().isNoContent());
@@ -153,10 +201,30 @@ class AccountIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void anErasureThatCannotDeleteStoredFilesFailsAndCanBeRequestedAgain() throws Exception {
+        String avatarUrl = uploadAvatar(customer);
+        String exportUrl = JsonPath.read(awaitCompleted(customer, createDataRequest(customer, "EXPORT")), "$.downloadUrl");
+        doThrow(SdkClientException.create("S3 is unreachable")).when(storage).delete(anyString());
+
+        String failed = awaitFinished(customer, createDataRequest(customer, "DELETE"));
+
+        assertThat((String) JsonPath.read(failed, "$.status")).isEqualTo("FAILED");
+        mvc.perform(customer.auth(get("/me"))).andExpect(jsonPath("$.email").value(customer.email()));
+        login(customer.email(), PASSWORD);
+
+        doCallRealMethod().when(storage).delete(anyString());
+        awaitCompleted(customer, createDataRequest(customer, "DELETE"));
+        assertThat(fetch(avatarUrl).statusCode()).isEqualTo(404);
+        assertThat(fetch(exportUrl).statusCode()).isEqualTo(404);
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(customer.email(), PASSWORD)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void deleteAnonymizesTheUserButKeepsTheirOrders() throws Exception {
         UUID orderId = paidOrder(customer, newProduct(1_200, 4));
-        mvc.perform(customer.auth(multipart(HttpMethod.PUT, "/me/avatar").file(new MockMultipartFile("file", PNG))))
-                .andExpect(status().isOk());
+        String avatarUrl = uploadAvatar(customer);
         String customerId = userRepository.findById(customer.userId()).orElseThrow().getStripeCustomerId();
         stripe.cardsByCustomer.put(customerId, List.of(new SavedCard("pm_del", "visa", "4242", 1, 2031)));
         String exportUrl = JsonPath.read(awaitCompleted(customer, createDataRequest(customer, "EXPORT")), "$.downloadUrl");
@@ -164,6 +232,7 @@ class AccountIntegrationTest extends IntegrationTest {
 
         awaitCompleted(customer, createDataRequest(customer, "DELETE"));
         assertThat(fetch(exportUrl).statusCode()).as("earlier export deleted").isEqualTo(404);
+        assertThat(fetch(avatarUrl).statusCode()).as("avatar deleted").isEqualTo(404);
 
         mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(customer.email(), PASSWORD)))

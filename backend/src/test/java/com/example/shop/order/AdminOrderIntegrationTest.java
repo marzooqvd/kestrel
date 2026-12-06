@@ -15,9 +15,12 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.example.shop.FakePaymentGateway.RefundAttempt;
+import com.example.shop.FakePaymentGateway.RefundFailure;
 import com.example.shop.IntegrationTest;
 import com.example.shop.catalog.Product;
 import com.example.shop.payment.PaymentGateway.RefundState;
@@ -25,6 +28,9 @@ import com.example.shop.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
 
 class AdminOrderIntegrationTest extends IntegrationTest {
+    @Autowired
+    private RefundSender refundSender;
+
     private Login manager;
     private Login customer;
 
@@ -54,6 +60,10 @@ class AdminOrderIntegrationTest extends IntegrationTest {
                 .formatted(stripeRefundId, status, refundId);
     }
 
+    private int stockOf(Product product) {
+        return productRepository.findById(product.getId()).orElseThrow().getStock();
+    }
+
     private ResultActions order(UUID orderId) throws Exception {
         return mvc.perform(manager.auth(get("/admin/orders/{id}", orderId)));
     }
@@ -67,11 +77,16 @@ class AdminOrderIntegrationTest extends IntegrationTest {
         setStatus(paid, "DELIVERED").andExpect(status().isOk());
         setStatus(paid, "SHIPPED").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(6002));
 
-        addToCart(customer, newProduct(500, 5), 1);
+        Product held = newProduct(500, 5);
+        addToCart(customer, held, 2);
         UUID pending = checkout(customer);
+        assertThat(stockOf(held)).isEqualTo(3);
         setStatus(pending, "SHIPPED").andExpect(status().isConflict());
         setStatus(pending, "CANCELLED").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(stripe.expiredSessions).hasSizeGreaterThan(0);
+        assertThat(stockOf(held)).isEqualTo(5);
+        setStatus(pending, "CANCELLED").andExpect(status().isConflict());
+        assertThat(stockOf(held)).isEqualTo(5);
         mvc.perform(manager.auth(patch("/admin/orders/{id}/status", pending)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\": \"LOST\"}")).andExpect(status().isBadRequest());
     }
@@ -137,34 +152,83 @@ class AdminOrderIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.refundedCents").value(0))
                 .andExpect(jsonPath("$.refunds[0].status").value("FAILED"));
 
-        stripe.failRefund = true;
+        stripe.refundFailure = RefundFailure.REJECTED;
         try {
-            refund(orderId, 1_000).andExpect(status().isBadGateway());
+            refund(orderId, 1_000).andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value(6004));
         } finally {
-            stripe.failRefund = false;
+            stripe.refundFailure = null;
         }
         order(orderId).andExpect(jsonPath("$.refunds[1].status").value("FAILED"));
         refund(orderId, 4_000).andExpect(status().isCreated());
     }
 
     @Test
-    void stripeSuccessWinsOverALocalFailure() throws Exception {
+    void aRefundWithAnUnknownOutcomeStaysPendingAndIsRetriedUnderTheSameKey() throws Exception {
         UUID orderId = paidOrder(customer, newProduct(3_000, 5));
-        // Stripe made the refund but our call errored (a timeout, say), so the row was marked FAILED.
-        stripe.failRefund = true;
+        String paymentIntent = "pi_" + orderId.toString().replace("-", "");
+        UUID refund;
+        stripe.refundFailure = RefundFailure.TIMEOUT_AFTER_STRIPE_REFUNDED;
         try {
-            refund(orderId, 3_000).andExpect(status().isBadGateway());
+            refund = refundId(refund(orderId, 3_000).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status").value("PENDING")));
+            refund(orderId, 1).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(6003));
+            refundSender.retryUnsent();
         } finally {
-            stripe.failRefund = false;
+            stripe.refundFailure = null;
         }
-        UUID refund = UUID.fromString(JsonPath.read(json(order(orderId).andReturn()), "$.refunds[0].id"));
+        order(orderId).andExpect(jsonPath("$.refunds[0].status").value("PENDING"));
 
-        stripeEvent("evt_" + UUID.randomUUID(), "refund.updated", refundObject("re_" + UUID.randomUUID(), refund, "succeeded"))
+        refundSender.retryUnsent();
+        refundSender.retryUnsent();
+
+        assertThat(stripe.refundAttempts).filteredOn(a -> a.paymentIntentId().equals(paymentIntent))
+                .extracting(RefundAttempt::refundId).containsExactly(refund, refund, refund);
+        String stripeRefundId = stripe.refundFor(refund).stripeRefundId();
+        stripeEvent("evt_" + UUID.randomUUID(), "refund.updated",
+                "{\"id\": \"%s\", \"object\": \"refund\", \"status\": \"succeeded\", \"metadata\": {}}".formatted(stripeRefundId))
                 .andExpect(status().isOk());
         order(orderId).andExpect(jsonPath("$.status").value("REFUNDED"))
                 .andExpect(jsonPath("$.refundedCents").value(3_000))
                 .andExpect(jsonPath("$.refunds[0].status").value("SUCCEEDED"));
-        refund(orderId, 1).andExpect(status().isConflict());
+    }
+
+    @Test
+    void aRetriedRefundThatStripeRejectsIsFailed() throws Exception {
+        UUID orderId = paidOrder(customer, newProduct(2_500, 5));
+        stripe.refundFailure = RefundFailure.TIMEOUT_AFTER_STRIPE_REFUNDED;
+        try {
+            refund(orderId, 2_500).andExpect(status().isCreated());
+            stripe.refundFailure = RefundFailure.REJECTED;
+            refundSender.retryUnsent();
+        } finally {
+            stripe.refundFailure = null;
+        }
+        order(orderId).andExpect(jsonPath("$.status").value("PAID"))
+                .andExpect(jsonPath("$.refunds[0].status").value("FAILED"));
+        refund(orderId, 2_500).andExpect(status().isCreated());
+    }
+
+    @Test
+    void orderDetailCarriesWhatIsRefundableAndWhereStaffMayMoveIt() throws Exception {
+        UUID orderId = paidOrder(customer, newProduct(2_000, 5), newProduct(3_000, 5));
+        addToCart(customer, newProduct(700, 5), 1);
+        UUID pending = checkout(customer);
+        order(pending).andExpect(jsonPath("$.refundableCents").value(0))
+                .andExpect(jsonPath("$.allowedTransitions").value(contains("CANCELLED")));
+
+        order(orderId).andExpect(jsonPath("$.refundableCents").value(5_000))
+                .andExpect(jsonPath("$.allowedTransitions").value(contains("SHIPPED")));
+
+        UUID first = refundId(refund(orderId, 1_500));
+        order(orderId).andExpect(jsonPath("$.refundableCents").value(3_500));
+        stripeEvent("evt_" + UUID.randomUUID(), "refund.updated",
+                refundObject(stripe.refundFor(first).stripeRefundId(), first, "succeeded")).andExpect(status().isOk());
+        refund(orderId, 1_000);
+        mvc.perform(customer.auth(get("/orders/{id}", orderId))).andExpect(jsonPath("$.refundableCents").value(2_500));
+
+        setStatus(orderId, "CANCELLED").andExpect(status().isConflict());
+        order(orderId).andExpect(jsonPath("$.status").value("PARTIALLY_REFUNDED"))
+                .andExpect(jsonPath("$.allowedTransitions").isEmpty());
     }
 
     @Test

@@ -1,12 +1,12 @@
 package com.example.shop.order;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +16,7 @@ import com.example.shop.common.exception.ErrorCode;
 import com.example.shop.common.web.PageResponse;
 import com.example.shop.order.OrderDtos.OrderDetail;
 import com.example.shop.order.OrderDtos.OrderSummary;
+import com.example.shop.payment.PaymentGateway;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +31,8 @@ public class OrderService {
     private final OrderRepository orders;
     private final RefundRepository refunds;
     private final CartService cartService;
-    private final JdbcClient jdbc;
+    private final StockReservations reservations;
+    private final PaymentGateway gateway;
 
     @Transactional(readOnly = true)
     public PageResponse<OrderSummary> list(UUID userId, Integer page, Integer size) {
@@ -57,17 +59,13 @@ public class OrderService {
             return;
         }
         if (!order.markPaid(paymentIntentId, shipping)) {
-            if (order.getStatus() == OrderStatus.CANCELLED) {
-                log.warn("Order {} was paid after it was cancelled; refund payment {} by hand", order.getNumber(), paymentIntentId);
+            if (Objects.equals(order.getStripePaymentIntentId(), paymentIntentId)) {
+                log.info("Order {} is already {}, ignoring payment of session {}", order.getNumber(), order.getStatus(), sessionId);
+            } else {
+                gateway.refundInFull(paymentIntentId);
+                log.warn("Order {} is {}, so payment {} was refunded in full", order.getNumber(), order.getStatus(), paymentIntentId);
             }
-            log.info("Order {} is already {}, ignoring payment of session {}", order.getNumber(), order.getStatus(), sessionId);
             return;
-        }
-        for (OrderItem item : order.getItems()) {
-            // Clamp at zero: an oversell must not fail the webhook and make Stripe retry forever.
-            jdbc.sql("UPDATE products SET stock = GREATEST(stock - ?, 0), updated_at = now() WHERE id = ?")
-                    .params(item.getQuantity(), item.getProductId())
-                    .update();
         }
         cartService.clear(order.getCustomer().getId());
         log.info("Order {} paid", order.getNumber());
@@ -76,7 +74,8 @@ public class OrderService {
     /** checkout.session.expired. */
     public void expireCheckout(UUID orderId, String sessionId) {
         lock(orderId, sessionId).ifPresentOrElse(
-                order -> log.info("Order {} {} on session expiry", order.getNumber(), order.cancelUnpaid() ? "cancelled" : "kept"),
+                order -> log.info("Order {} {} on session expiry", order.getNumber(),
+                        reservations.cancelUnpaid(order) ? "cancelled" : "kept"),
                 () -> log.warn("Checkout session {} expired but no order matches (orderId {})", sessionId, orderId));
     }
 
