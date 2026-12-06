@@ -22,6 +22,7 @@ public class FakePaymentGateway implements PaymentGateway {
     public final Map<String, List<SavedCard>> cardsByCustomer = new ConcurrentHashMap<>();
     public volatile boolean failCheckout;
     public volatile boolean failRefund;
+    public volatile boolean sessionsComplete;
 
     public record CreatedRefund(String stripeRefundId, String paymentIntentId, long amountCents, UUID refundId) {
     }
@@ -62,8 +63,12 @@ public class FakePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public void expireCheckoutSession(String sessionId) {
+    public boolean expireCheckoutSession(String sessionId) {
+        if (sessionsComplete) {
+            return false;
+        }
         expiredSessions.add(sessionId);
+        return true;
     }
 
     @Override

@@ -77,6 +77,19 @@ class AdminOrderIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void cancellingAnOrderWhosePaymentAlreadyCompletedIsRejected() throws Exception {
+        addToCart(customer, newProduct(500, 5), 1);
+        UUID pending = checkout(customer);
+        stripe.sessionsComplete = true;
+        try {
+            setStatus(pending, "CANCELLED").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(6002));
+        } finally {
+            stripe.sessionsComplete = false;
+        }
+        order(pending).andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+    }
+
+    @Test
     void refundsSettleThroughWebhooksToPartialThenFull() throws Exception {
         UUID orderId = paidOrder(customer, newProduct(2_000, 5), newProduct(3_000, 5));
 

@@ -35,7 +35,8 @@ public interface PaymentGateway {
 
     CheckoutSession createCheckoutSession(CheckoutRequest request);
 
-    void expireCheckoutSession(String sessionId);
+    /** Closes an unpaid session. Returns false when its payment already completed, so it can no longer be closed. */
+    boolean expireCheckoutSession(String sessionId);
 
     /** Returns the Stripe refund id. */
     String createRefund(String paymentIntentId, long amountCents, UUID refundId);

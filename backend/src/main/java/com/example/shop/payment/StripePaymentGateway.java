@@ -143,8 +143,12 @@ public class StripePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public void expireCheckoutSession(String sessionId) {
-        call("expire checkout session", () -> stripe.v1().checkout().sessions().expire(sessionId));
+    public boolean expireCheckoutSession(String sessionId) {
+        return call("expire checkout session", () -> switch (stripe.v1().checkout().sessions().retrieve(sessionId).getStatus()) {
+            case "complete" -> false;
+            case "open" -> stripe.v1().checkout().sessions().expire(sessionId) != null;
+            default -> true;
+        });
     }
 
     @Override

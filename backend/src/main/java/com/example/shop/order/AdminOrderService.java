@@ -20,9 +20,7 @@ import com.example.shop.payment.PaymentGateway;
 
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminOrderService {
@@ -56,23 +54,29 @@ public class AdminOrderService {
         return orders.findById(id).map(OrderDetail::of).orElseThrow(() -> notFound());
     }
 
-    /** A cancelled unpaid order also expires its Stripe session, so the customer can no longer pay it. */
+    /**
+     * Cancelling expires the Stripe session first: Stripe refuses once the customer has paid, so a payment racing
+     * the cancel is rejected here instead of landing on a cancelled order.
+     */
     public OrderDetail changeStatus(UUID id, OrderStatus target) {
-        record Changed(OrderDetail detail, String sessionToExpire) {
-        }
-        Changed changed = tx.execute(s -> {
-            Order order = orders.lockById(id).orElseThrow(() -> notFound());
-            order.moveManuallyTo(target);
-            return new Changed(OrderDetail.of(order), target == OrderStatus.CANCELLED ? order.getStripeCheckoutSessionId() : null);
-        });
-        if (changed.sessionToExpire() != null) {
-            try {
-                gateway.expireCheckoutSession(changed.sessionToExpire());
-            } catch (AppException e) {
-                log.warn("Could not expire checkout session {} of cancelled order {}", changed.sessionToExpire(), id);
+        if (target == OrderStatus.CANCELLED) {
+            Order current = tx.execute(s -> orders.findById(id).orElseThrow(() -> notFound()));
+            if (!current.getStatus().canMoveManuallyTo(target)) {
+                throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION, current.getStatus(), target);
+            }
+            String sessionId = current.getStripeCheckoutSessionId();
+            if (sessionId != null && !gateway.expireCheckoutSession(sessionId)) {
+                throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION, "PAID", target);
             }
         }
-        return changed.detail();
+        return tx.execute(s -> {
+            Order order = orders.lockById(id).orElseThrow(() -> notFound());
+            // The expired-session webhook may have cancelled it while we talked to Stripe; that is the outcome we wanted.
+            if (!(target == OrderStatus.CANCELLED && order.getStatus() == OrderStatus.CANCELLED)) {
+                order.moveManuallyTo(target);
+            }
+            return OrderDetail.of(order);
+        });
     }
 
     /**
