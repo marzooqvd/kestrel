@@ -84,6 +84,8 @@
 
 <style>
 	.wrap {
+		/* Positioned, so absolutely placed cell content (such as .k-sr-only text) scrolls and clips with the table. */
+		position: relative;
 		width: 100%;
 		overflow-x: auto;
 	}
