@@ -60,7 +60,8 @@
 		position: relative;
 		padding: 0;
 	}
-	select {
+	/* Two classes, so base.css's `.k-control > select { padding: 0 }` can't win when it loads later. */
+	.select select {
 		appearance: none;
 		padding-inline: var(--space-3) var(--space-8);
 		cursor: pointer;

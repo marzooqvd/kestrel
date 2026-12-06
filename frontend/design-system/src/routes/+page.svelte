@@ -23,6 +23,7 @@
 		Input,
 		Modal,
 		Pagination,
+		Popover,
 		Price,
 		ProductCard,
 		ProductLayout,
@@ -379,6 +380,11 @@
 		<div class="row">
 			<Button variant="secondary" onclick={() => (modalOpen = true)}>Open modal</Button>
 			<Button variant="secondary" onclick={() => (drawerOpen = true)}>Open drawer</Button>
+			<Popover variant="secondary">
+				{#snippet trigger()}Open popover{/snippet}
+				<p class="strong">Ada Lovelace</p>
+				<p>ada@shop.test</p>
+			</Popover>
 		</div>
 		<Modal bind:open={modalOpen} title="Refund order #10482" description="The refund settles once Stripe confirms it.">
 			<div class="form">
