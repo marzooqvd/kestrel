@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.shop.auth.FitsBcrypt;
 import com.example.shop.auth.RefreshTokenRepository;
 import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
@@ -38,7 +39,7 @@ public class AdminUserService {
             @NotBlank @Size(max = 100) String firstName,
             @NotBlank @Size(max = 100) String lastName,
             @NotBlank @Email @Size(max = 255) String email,
-            @NotBlank @Size(min = 8, max = 72) String password,
+            @NotBlank @Size(min = 8) @FitsBcrypt String password,
             @NotNull UserRole role) {
     }
 

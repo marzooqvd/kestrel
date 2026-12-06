@@ -87,6 +87,16 @@ class AccountIntegrationTest extends IntegrationTest {
                 .content("{\"currentPassword\": \"%s\", \"newPassword\": \"new-password-1\"}".formatted(PASSWORD)))
                 .andExpect(status().isNoContent());
         login(customer.email(), "new-password-1");
+
+        mvc.perform(customer.auth(post("/me/password")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\": \"new-password-1\", \"newPassword\": \"%s\"}".formatted("é".repeat(37))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1001))
+                .andExpect(jsonPath("$.errors[0].field").value("newPassword"));
+        mvc.perform(customer.auth(post("/me/password")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\": \"%s\", \"newPassword\": \"new-password-2\"}".formatted("x".repeat(100))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(3002));
     }
 
     @Test

@@ -35,6 +35,10 @@ class AdminUserIntegrationTest extends IntegrationTest {
                 {"firstName": "Zara", "lastName": "Staff", "email": "%s", "password": "longenough", "role": "MANAGER"}"""
                 .formatted(email)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(3001));
+        mvc.perform(admin.auth(post("/admin/users")).contentType(MediaType.APPLICATION_JSON).content("""
+                {"firstName": "Zara", "lastName": "Staff", "email": "%s", "password": "%s", "role": "MANAGER"}"""
+                .formatted(unique("staff") + "@example.com", "ü".repeat(37))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("password"));
 
         mvc.perform(admin.auth(get("/admin/users")).param("q", email.substring(0, 12).toUpperCase()).param("role", "MANAGER"))
                 .andExpect(status().isOk())

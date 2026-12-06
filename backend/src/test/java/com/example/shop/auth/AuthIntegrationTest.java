@@ -60,6 +60,22 @@ class AuthIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void passwordsLongerThanBcryptsSeventyTwoBytesAreRejected() throws Exception {
+        String eightyBytes = "é".repeat(40);
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                {"firstName": "A", "lastName": "B", "email": "%s", "password": "%s"}""".formatted(unique("long") + "@example.com", eightyBytes)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1001))
+                .andExpect(jsonPath("$.errors[0].field").value("password"));
+
+        Login existing = signUp(UserRole.CUSTOMER);
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email": "%s", "password": "%s"}""".formatted(existing.email(), "x".repeat(100))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(2001));
+    }
+
+    @Test
     void wrongPasswordIs401() throws Exception {
         Login existing = signUp(UserRole.CUSTOMER);
         mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
