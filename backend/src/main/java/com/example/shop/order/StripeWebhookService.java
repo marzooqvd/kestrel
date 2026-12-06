@@ -67,16 +67,11 @@ public class StripeWebhookService {
     }
 
     private void verify(String payload, String signature) {
-        String secret = props.stripe().webhookSecret();
-        if (secret == null || secret.isBlank()) {
-            log.error("STRIPE_WEBHOOK_SECRET is not set; rejecting webhook");
-            throw new AppException(ErrorCode.INVALID_WEBHOOK_SIGNATURE);
-        }
         if (signature == null) {
             throw new AppException(ErrorCode.INVALID_WEBHOOK_SIGNATURE);
         }
         try {
-            Webhook.Signature.verifyHeader(payload, signature, secret, Webhook.DEFAULT_TOLERANCE);
+            Webhook.Signature.verifyHeader(payload, signature, props.stripe().webhookSecret(), Webhook.DEFAULT_TOLERANCE);
         } catch (SignatureVerificationException e) {
             throw new AppException(ErrorCode.INVALID_WEBHOOK_SIGNATURE);
         }

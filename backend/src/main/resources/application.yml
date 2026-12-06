@@ -37,7 +37,7 @@ app:
   stripe:
     secret-key: ${STRIPE_SECRET_KEY}
     publishable-key: ${STRIPE_PUBLISHABLE_KEY}
-    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET}
   s3:
     endpoint: ${S3_ENDPOINT}
     bucket: ${S3_BUCKET}

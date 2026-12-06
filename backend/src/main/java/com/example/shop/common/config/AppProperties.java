@@ -29,14 +29,11 @@ public record AppProperties(
             @NotNull Duration refreshTokenTtl) {
     }
 
-    /** webhookSecret stays empty until `stripe listen` prints one; the webhook rejects every delivery until then. */
-    public record Stripe(@NotBlank String secretKey, @NotBlank String publishableKey, String webhookSecret) {
-        /** .env values pick up stray spaces, and Stripe rejects a key that contains any. */
-        public Stripe {
-            secretKey = secretKey == null ? null : secretKey.strip();
-            publishableKey = publishableKey == null ? null : publishableKey.strip();
-            webhookSecret = webhookSecret == null ? null : webhookSecret.strip();
-        }
+    public record Stripe(
+            @NotBlank @Pattern(regexp = NO_WHITESPACE) String secretKey,
+            @NotBlank @Pattern(regexp = NO_WHITESPACE) String publishableKey,
+            @NotBlank @Pattern(regexp = NO_WHITESPACE) String webhookSecret) {
+        private static final String NO_WHITESPACE = "\\S+";
     }
 
     public record S3(
