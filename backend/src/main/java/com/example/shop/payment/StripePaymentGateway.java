@@ -12,6 +12,8 @@ import com.stripe.StripeClient;
 import com.stripe.exception.StripeException;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.CustomerCreateParams;
+import com.stripe.param.RefundCreateParams;
+import com.stripe.param.RefundListParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import com.stripe.param.checkout.SessionCreateParams.LineItem;
 import com.stripe.param.checkout.SessionCreateParams.LineItem.PriceData;
@@ -101,5 +103,31 @@ public class StripePaymentGateway implements PaymentGateway {
     @Override
     public void expireCheckoutSession(String sessionId) {
         call("expire checkout session", () -> stripe.v1().checkout().sessions().expire(sessionId));
+    }
+
+    @Override
+    public String createRefund(String paymentIntentId, long amountCents, UUID refundId) {
+        RefundCreateParams params = RefundCreateParams.builder()
+                .setPaymentIntent(paymentIntentId)
+                .setAmount(amountCents)
+                .putMetadata("refundId", refundId.toString())
+                .build();
+        return call("create refund", () -> stripe.v1().refunds().create(params, idempotent("refund-" + refundId)).getId());
+    }
+
+    @Override
+    public List<RefundState> listRefunds(String chargeId) {
+        RefundListParams params = RefundListParams.builder().setCharge(chargeId).setLimit(100L).build();
+        return call("list refunds", () -> stripe.v1().refunds().list(params).getData()).stream()
+                .map(r -> new RefundState(r.getId(), r.getStatus(), parseUuid(r.getMetadata().get("refundId"))))
+                .toList();
+    }
+
+    private static UUID parseUuid(String value) {
+        try {
+            return value == null ? null : UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

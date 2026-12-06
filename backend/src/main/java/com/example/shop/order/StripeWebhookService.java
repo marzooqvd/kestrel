@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
+import com.example.shop.payment.PaymentGateway;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.net.Webhook;
 
@@ -29,6 +30,7 @@ public class StripeWebhookService {
     private final JdbcClient jdbc;
     private final JsonMapper jsonMapper;
     private final OrderService orderService;
+    private final PaymentGateway gateway;
     private final AppProperties props;
 
     /** The event id is recorded in the same transaction as its effects, so a failed handler lets Stripe retry. */
@@ -55,6 +57,11 @@ public class StripeWebhookService {
                 }
             }
             case "checkout.session.expired" -> orderService.expireCheckout(uuid(text(object, "/metadata/orderId")), text(object, "/id"));
+            case "refund.updated" -> orderService.settleRefund(text(object, "/id"), uuid(text(object, "/metadata/refundId")),
+                    text(object, "/status"));
+            // Since API 2022-11-15 a charge no longer embeds its refunds, so ask Stripe for them.
+            case "charge.refunded" -> gateway.listRefunds(text(object, "/id"))
+                    .forEach(r -> orderService.settleRefund(r.id(), r.refundId(), r.status()));
             default -> log.debug("Ignoring Stripe event type {}", type);
         }
     }

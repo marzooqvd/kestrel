@@ -12,6 +12,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
+import com.example.shop.common.exception.AppException;
+import com.example.shop.common.exception.ErrorCode;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -117,6 +120,40 @@ public class Order {
             return false;
         }
         status = OrderStatus.CANCELLED;
+        return true;
+    }
+
+    void moveManuallyTo(OrderStatus target) {
+        if (!status.canMoveManuallyTo(target)) {
+            throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION, status, target);
+        }
+        status = target;
+    }
+
+    /** Pending refunds count against the balance so two quick requests can't refund more than was paid. */
+    Refund requestRefund(long amountCents, String reason, UUID requestedBy) {
+        if (!status.isRefundable() || stripePaymentIntentId == null) {
+            throw new AppException(ErrorCode.REFUND_NOT_ALLOWED, "A " + status + " order can't be refunded");
+        }
+        long pending = refunds.stream().filter(r -> r.getStatus() == Refund.Status.PENDING).mapToLong(Refund::getAmountCents).sum();
+        long available = totalCents - refundedCents - pending;
+        if (amountCents > available) {
+            throw new AppException(ErrorCode.REFUND_NOT_ALLOWED, "At most " + available + " can be refunded");
+        }
+        Refund refund = new Refund(this, amountCents, reason, requestedBy);
+        refunds.add(refund);
+        return refund;
+    }
+
+    boolean settleRefund(Refund refund, Refund.Status outcome) {
+        if (refund.getStatus() != Refund.Status.PENDING || outcome == Refund.Status.PENDING) {
+            return false;
+        }
+        refund.settle(outcome);
+        if (outcome == Refund.Status.SUCCEEDED) {
+            refundedCents = Math.min(totalCents, refundedCents + refund.getAmountCents());
+            status = refundedCents == totalCents ? OrderStatus.REFUNDED : OrderStatus.PARTIALLY_REFUNDED;
+        }
         return true;
     }
 }

@@ -1,7 +1,9 @@
 package com.example.shop;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.springframework.context.annotation.Primary;
@@ -15,7 +17,13 @@ import com.example.shop.payment.PaymentGateway;
 public class FakePaymentGateway implements PaymentGateway {
     public final List<CheckoutRequest> checkouts = new CopyOnWriteArrayList<>();
     public final List<String> expiredSessions = new CopyOnWriteArrayList<>();
+    public final List<CreatedRefund> createdRefunds = new CopyOnWriteArrayList<>();
+    public final Map<String, List<RefundState>> refundsByCharge = new ConcurrentHashMap<>();
     public volatile boolean failCheckout;
+    public volatile boolean failRefund;
+
+    public record CreatedRefund(String stripeRefundId, String paymentIntentId, long amountCents, UUID refundId) {
+    }
 
     @Override
     public String createCustomer(UUID userId, String email, String name) {
@@ -35,6 +43,25 @@ public class FakePaymentGateway implements PaymentGateway {
     @Override
     public void expireCheckoutSession(String sessionId) {
         expiredSessions.add(sessionId);
+    }
+
+    @Override
+    public String createRefund(String paymentIntentId, long amountCents, UUID refundId) {
+        if (failRefund) {
+            throw new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR);
+        }
+        String id = "re_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        createdRefunds.add(new CreatedRefund(id, paymentIntentId, amountCents, refundId));
+        return id;
+    }
+
+    @Override
+    public List<RefundState> listRefunds(String chargeId) {
+        return refundsByCharge.getOrDefault(chargeId, List.of());
+    }
+
+    public CreatedRefund refundFor(UUID refundId) {
+        return createdRefunds.stream().filter(r -> r.refundId().equals(refundId)).findFirst().orElseThrow();
     }
 
     public CheckoutRequest checkoutFor(UUID orderId) {

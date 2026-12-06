@@ -26,6 +26,7 @@ public class OrderService {
     static final Sort NEWEST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private final OrderRepository orders;
+    private final RefundRepository refunds;
     private final CartService cartService;
     private final JdbcClient jdbc;
 
@@ -49,6 +50,9 @@ public class OrderService {
             return;
         }
         if (!order.markPaid(paymentIntentId, shipping)) {
+            if (order.getStatus() == OrderStatus.CANCELLED) {
+                log.warn("Order {} was paid after it was cancelled; refund payment {} by hand", order.getNumber(), paymentIntentId);
+            }
             log.info("Order {} is already {}, ignoring payment of session {}", order.getNumber(), order.getStatus(), sessionId);
             return;
         }
@@ -67,6 +71,30 @@ public class OrderService {
         lock(orderId, sessionId).ifPresentOrElse(
                 order -> log.info("Order {} {} on session expiry", order.getNumber(), order.cancelUnpaid() ? "cancelled" : "kept"),
                 () -> log.warn("Checkout session {} expired but no order matches (orderId {})", sessionId, orderId));
+    }
+
+    /** refund.updated, or one refund of charge.refunded. Matches by Stripe id, else by our id in the metadata. */
+    public void settleRefund(String stripeRefundId, UUID refundId, String stripeStatus) {
+        Refund.Status outcome = switch (stripeStatus == null ? "" : stripeStatus) {
+            case "succeeded" -> Refund.Status.SUCCEEDED;
+            case "failed", "canceled" -> Refund.Status.FAILED;
+            default -> Refund.Status.PENDING;
+        };
+        Order order = refunds.findOrderId(stripeRefundId, refundId).flatMap(orders::lockById).orElse(null);
+        if (order == null) {
+            log.info("Stripe refund {} matches no refund of ours", stripeRefundId);
+            return;
+        }
+        Refund refund = order.getRefunds().stream()
+                .filter(r -> stripeRefundId.equals(r.getStripeRefundId()) || r.getId().equals(refundId))
+                .findFirst()
+                .orElseThrow();
+        if (refund.getStripeRefundId() == null) {
+            refund.linkStripeRefund(stripeRefundId);
+        }
+        if (order.settleRefund(refund, outcome)) {
+            log.info("Refund {} of order {} {}; order is {}", refund.getId(), order.getNumber(), outcome, order.getStatus());
+        }
     }
 
     private Optional<Order> lock(UUID orderId, String sessionId) {

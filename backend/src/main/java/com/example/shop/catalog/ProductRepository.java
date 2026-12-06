@@ -15,6 +15,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
 
     boolean existsByCategoryId(UUID categoryId);
 
+    List<Product> findByActiveTrueAndStockLessThanEqualOrderByStockAscNameAsc(int stock);
+
     @Query("""
             select p from Product p
             where p.active = true and p.id <> :productId and p.categoryId in :categoryIds

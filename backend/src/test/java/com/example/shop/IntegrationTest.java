@@ -1,6 +1,8 @@
 package com.example.shop;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
@@ -83,6 +85,38 @@ public abstract class IntegrationTest {
         product.setCategoryId(category.getId());
         product.getImages().add("https://img.test/item.jpg");
         return productRepository.save(product);
+    }
+
+    protected void addToCart(Login login, Product product, int quantity) throws Exception {
+        mvc.perform(login.auth(put("/cart/items/{id}", product.getId())).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"quantity\": %d}".formatted(quantity))).andExpect(status().isOk());
+    }
+
+    protected UUID checkout(Login login) throws Exception {
+        String body = json(mvc.perform(login.auth(post("/checkout"))).andExpect(status().isOk()).andReturn());
+        assertThat((String) JsonPath.read(body, "$.checkoutUrl")).startsWith("https://checkout.stripe.com/");
+        return UUID.fromString(JsonPath.read(body, "$.orderId"));
+    }
+
+    protected static String sessionObject(String sessionId, UUID orderId, String paymentStatus) {
+        return """
+                {"id": "%s", "object": "checkout.session", "payment_status": "%s", "payment_intent": "pi_%s",
+                 "metadata": {"orderId": "%s"},
+                 "collected_information": {"shipping_details": {"name": "Sara Ali",
+                   "address": {"line1": "1 Main St", "line2": null, "city": "Lahore", "state": "PB",
+                               "postal_code": "54000", "country": "PK"}}}}"""
+                .formatted(sessionId, paymentStatus, orderId.toString().replace("-", ""), orderId);
+    }
+
+    /** A PAID order for one of each product, settled through a signed checkout.session.completed event. */
+    protected UUID paidOrder(Login login, Product... products) throws Exception {
+        for (Product product : products) {
+            addToCart(login, product, 1);
+        }
+        UUID orderId = checkout(login);
+        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.completed",
+                sessionObject("cs_test_" + UUID.randomUUID(), orderId, "paid")).andExpect(status().isOk());
+        return orderId;
     }
 
     protected Login signUp(UserRole role) throws Exception {

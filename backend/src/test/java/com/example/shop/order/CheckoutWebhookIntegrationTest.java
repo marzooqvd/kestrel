@@ -27,27 +27,6 @@ class CheckoutWebhookIntegrationTest extends IntegrationTest {
         customer = signUp(UserRole.CUSTOMER);
     }
 
-    private void addToCart(Login login, Product product, int quantity) throws Exception {
-        mvc.perform(login.auth(put("/cart/items/{id}", product.getId())).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"quantity\": %d}".formatted(quantity))).andExpect(status().isOk());
-    }
-
-    private UUID checkout(Login login) throws Exception {
-        String body = json(mvc.perform(login.auth(post("/checkout"))).andExpect(status().isOk()).andReturn());
-        assertThat((String) JsonPath.read(body, "$.checkoutUrl")).startsWith("https://checkout.stripe.com/");
-        return UUID.fromString(JsonPath.read(body, "$.orderId"));
-    }
-
-    private static String session(String sessionId, UUID orderId, String paymentStatus) {
-        return """
-                {"id": "%s", "object": "checkout.session", "payment_status": "%s", "payment_intent": "pi_%s",
-                 "metadata": {"orderId": "%s"},
-                 "collected_information": {"shipping_details": {"name": "Sara Ali",
-                   "address": {"line1": "1 Main St", "line2": null, "city": "Lahore", "state": "PB",
-                               "postal_code": "54000", "country": "PK"}}}}"""
-                .formatted(sessionId, paymentStatus, orderId.toString().substring(0, 8), orderId);
-    }
-
     private int stock(Product product) {
         return productRepository.findById(product.getId()).orElseThrow().getStock();
     }
@@ -116,7 +95,7 @@ class CheckoutWebhookIntegrationTest extends IntegrationTest {
         String sessionId = "cs_test_" + UUID.randomUUID();
         String eventId = "evt_" + UUID.randomUUID();
 
-        stripeEvent(eventId, "checkout.session.completed", session(sessionId, orderId, "paid")).andExpect(status().isOk());
+        stripeEvent(eventId, "checkout.session.completed", sessionObject(sessionId, orderId, "paid")).andExpect(status().isOk());
 
         mvc.perform(customer.auth(get("/orders/{id}", orderId)))
                 .andExpect(jsonPath("$.status").value("PAID"))
@@ -128,10 +107,10 @@ class CheckoutWebhookIntegrationTest extends IntegrationTest {
         mvc.perform(customer.auth(get("/cart"))).andExpect(jsonPath("$.items").isEmpty());
 
         // The same event again, a second delivery under a new id, and a late expiry all change nothing.
-        stripeEvent(eventId, "checkout.session.completed", session(sessionId, orderId, "paid")).andExpect(status().isOk());
-        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.completed", session(sessionId, orderId, "paid"))
+        stripeEvent(eventId, "checkout.session.completed", sessionObject(sessionId, orderId, "paid")).andExpect(status().isOk());
+        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.completed", sessionObject(sessionId, orderId, "paid"))
                 .andExpect(status().isOk());
-        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.expired", session(sessionId, orderId, "unpaid"))
+        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.expired", sessionObject(sessionId, orderId, "unpaid"))
                 .andExpect(status().isOk());
         assertThat(stock(kettle)).isEqualTo(3);
         mvc.perform(customer.auth(get("/orders/{id}", orderId))).andExpect(jsonPath("$.status").value("PAID"));
@@ -144,11 +123,11 @@ class CheckoutWebhookIntegrationTest extends IntegrationTest {
         UUID orderId = checkout(customer);
         String sessionId = "cs_test_" + UUID.randomUUID();
 
-        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.completed", session(sessionId, orderId, "unpaid"))
+        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.completed", sessionObject(sessionId, orderId, "unpaid"))
                 .andExpect(status().isOk());
         mvc.perform(customer.auth(get("/orders/{id}", orderId))).andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
 
-        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.expired", session(sessionId, orderId, "unpaid"))
+        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.expired", sessionObject(sessionId, orderId, "unpaid"))
                 .andExpect(status().isOk());
         mvc.perform(customer.auth(get("/orders/{id}", orderId))).andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(stock(kettle)).isEqualTo(5);

@@ -16,9 +16,18 @@ public interface PaymentGateway {
     record CheckoutSession(String id, String url) {
     }
 
+    /** A Stripe refund: its id, Stripe status, and our refund id from its metadata (null for dashboard refunds). */
+    record RefundState(String id, String status, UUID refundId) {
+    }
+
     String createCustomer(UUID userId, String email, String name);
 
     CheckoutSession createCheckoutSession(CheckoutRequest request);
 
     void expireCheckoutSession(String sessionId);
+
+    /** Returns the Stripe refund id. */
+    String createRefund(String paymentIntentId, long amountCents, UUID refundId);
+
+    List<RefundState> listRefunds(String chargeId);
 }
