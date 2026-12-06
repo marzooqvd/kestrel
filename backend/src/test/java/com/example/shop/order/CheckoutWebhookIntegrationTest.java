@@ -117,6 +117,26 @@ class CheckoutWebhookIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void theShippingAddressComesOnlyFromCollectedInformation() throws Exception {
+        addToCart(customer, newProduct(1_000, 5), 1);
+        UUID orderId = checkout(customer);
+        String billingAddressOnly = """
+                {"id": "cs_test_%s", "object": "checkout.session", "payment_status": "paid", "payment_intent": "pi_%s",
+                 "metadata": {"orderId": "%s"},
+                 "shipping_details": {"name": "Old Shape", "address": {"line1": "2 Legacy Ln", "city": "Karachi",
+                   "postal_code": "74000", "country": "PK"}},
+                 "customer_details": {"name": "Card Holder", "address": {"line1": "9 Billing Rd", "city": "Islamabad",
+                   "postal_code": "44000", "country": "PK"}}}"""
+                .formatted(UUID.randomUUID(), UUID.randomUUID(), orderId);
+
+        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.completed", billingAddressOnly).andExpect(status().isOk());
+
+        mvc.perform(customer.auth(get("/orders/{id}", orderId)))
+                .andExpect(jsonPath("$.status").value("PAID"))
+                .andExpect(jsonPath("$.shippingAddress").doesNotExist());
+    }
+
+    @Test
     void unpaidCompletionWaitsAndExpiryCancels() throws Exception {
         Product kettle = newProduct(2_000, 5);
         addToCart(customer, kettle, 1);
