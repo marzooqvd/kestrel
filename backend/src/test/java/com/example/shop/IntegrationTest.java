@@ -17,6 +17,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.example.shop.catalog.Category;
+import com.example.shop.catalog.CategoryRepository;
+import com.example.shop.catalog.Product;
+import com.example.shop.catalog.ProductRepository;
 import com.example.shop.user.User;
 import com.example.shop.user.UserRepository;
 import com.example.shop.user.UserRole;
@@ -37,6 +41,12 @@ public abstract class IntegrationTest {
     protected UserRepository userRepository;
 
     @Autowired
+    protected ProductRepository productRepository;
+
+    @Autowired
+    protected CategoryRepository categoryRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     protected record Login(UUID userId, String email, String accessToken, String refreshToken) {
@@ -47,6 +57,22 @@ public abstract class IntegrationTest {
 
     protected static String unique(String prefix) {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    /** An active product in its own fresh category. */
+    protected Product newProduct(long priceCents, int stock) {
+        Category category = new Category();
+        category.setName(unique("Category"));
+        category.setSlug(unique("category"));
+        categoryRepository.save(category);
+        Product product = new Product();
+        product.setName(unique("Item"));
+        product.setSlug(unique("item"));
+        product.setPriceCents(priceCents);
+        product.setStock(stock);
+        product.setCategoryId(category.getId());
+        product.getImages().add("https://img.test/item.jpg");
+        return productRepository.save(product);
     }
 
     protected Login signUp(UserRole role) throws Exception {
