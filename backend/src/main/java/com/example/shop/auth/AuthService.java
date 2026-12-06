@@ -72,7 +72,7 @@ public class AuthService {
     /** The 401 thrown on reuse must not roll back the family revocation. */
     @Transactional(noRollbackFor = AppException.class)
     public Session refresh(String rawToken) {
-        RefreshToken token = rawToken == null ? null : tokens.findByTokenHash(hash(rawToken)).orElse(null);
+        RefreshToken token = tokens.findByTokenHash(hash(rawToken)).orElse(null);
         if (token == null) {
             throw new AppException(ErrorCode.INVALID_REFRESH_TOKEN);
         }

@@ -42,6 +42,9 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(@CookieValue(name = COOKIE, required = false) String token) {
+        if (token == null) {
+            return ResponseEntity.noContent().build();
+        }
         return withCookie(HttpStatus.OK, authService.refresh(token));
     }
 

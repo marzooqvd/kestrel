@@ -3,6 +3,7 @@ package com.example.shop.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -108,7 +109,15 @@ class AuthIntegrationTest extends IntegrationTest {
                 .andExpect(status().isNoContent())
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Max-Age=0")));
         refresh(login.refreshToken()).andExpect(status().isUnauthorized());
-        mvc.perform(post("/auth/refresh")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aGuestRefreshIsNoContentButABadCookieIs401() throws Exception {
+        mvc.perform(post("/auth/refresh"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                .andExpect(content().string(""));
+        refresh("not-a-token").andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2004));
     }
 
     @Test
