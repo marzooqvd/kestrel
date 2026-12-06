@@ -1,14 +1,16 @@
-#!/usr/bin/env zsh
-# Writes the Stripe CLI webhook secret into .env, then forwards sandbox events to the API.
+#!/usr/bin/env bash
 set -euo pipefail
-source ~/.zshrc >/dev/null 2>&1 || true
 cd "$(dirname "$0")/.."
+
+command -v stripe >/dev/null || { echo "The Stripe CLI is not on PATH. Install it and run 'stripe login' first." >&2; exit 1; }
+
+[ -f .env ] || { echo "Copy .example.env to .env and fill it in first." >&2; exit 1; }
+
 secret=$(stripe listen --print-secret)
-if grep -q '^STRIPE_WEBHOOK_SECRET=' .env; then
-  sed -i '' "s|^STRIPE_WEBHOOK_SECRET=.*|STRIPE_WEBHOOK_SECRET=$secret|" .env
-else
-  echo "STRIPE_WEBHOOK_SECRET=$secret" >> .env
-fi
-echo "STRIPE_WEBHOOK_SECRET written to .env (restart the API if it was already running)"
-exec stripe listen --forward-to localhost:8080/api/webhooks/stripe \
+grep -v '^STRIPE_WEBHOOK_SECRET=' .env > .env.tmp || [ $? -eq 1 ]
+echo "STRIPE_WEBHOOK_SECRET=$secret" >> .env.tmp
+mv .env.tmp .env
+echo "STRIPE_WEBHOOK_SECRET written to .env. Start or restart the API now."
+
+exec stripe listen --latest --forward-to localhost:8080/api/webhooks/stripe \
   --events checkout.session.completed,checkout.session.expired,charge.refunded,refund.updated

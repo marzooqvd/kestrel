@@ -56,6 +56,11 @@ try {
   await web.getByLabel('Password').fill('UiTest123!');
   await web.locator('form').getByRole('button', { name: 'Sign in' }).click();
   await web.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await web.goto(`${WEB}/account`);
+  await web.reload();
+  await web.getByText('Your name appears on orders and receipts.').waitFor();
+  assert.ok(!new URL(web.url()).pathname.startsWith('/login'), 'session survives a reload');
+  step('customer session survives a page reload through the refresh cookie');
   await web.goto(`${WEB}/products/${product.slug}`);
   await web.getByText(marker).first().waitFor();
   await shot(web, 'website-product');
