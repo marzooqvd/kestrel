@@ -115,6 +115,8 @@ public class StripePaymentGateway implements PaymentGateway {
                 .putMetadata("orderId", orderId)
                 .setPaymentIntentData(SessionCreateParams.PaymentIntentData.builder().putMetadata("orderId", orderId).build())
                 .setShippingAddressCollection(ShippingAddressCollection.builder().addAllAllowedCountry(SHIPPING_COUNTRIES).build())
+                .setAdaptivePricing(SessionCreateParams.AdaptivePricing.builder().setEnabled(false).build())
+                .addAllowedPaymentMethodType(SessionCreateParams.AllowedPaymentMethodType.CARD)
                 // Cards saved through a SetupIntent are "unspecified"; without this filter Checkout hides them.
                 .setSavedPaymentMethodOptions(SavedPaymentMethodOptions.builder()
                         .addAllowRedisplayFilter(AllowRedisplayFilter.ALWAYS)
