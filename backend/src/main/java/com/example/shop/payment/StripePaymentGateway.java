@@ -1,0 +1,105 @@
+package com.example.shop.payment;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
+import com.example.shop.common.config.AppProperties;
+import com.example.shop.common.exception.AppException;
+import com.example.shop.common.exception.ErrorCode;
+import com.stripe.StripeClient;
+import com.stripe.exception.StripeException;
+import com.stripe.net.RequestOptions;
+import com.stripe.param.CustomerCreateParams;
+import com.stripe.param.checkout.SessionCreateParams;
+import com.stripe.param.checkout.SessionCreateParams.LineItem;
+import com.stripe.param.checkout.SessionCreateParams.LineItem.PriceData;
+import com.stripe.param.checkout.SessionCreateParams.SavedPaymentMethodOptions;
+import com.stripe.param.checkout.SessionCreateParams.SavedPaymentMethodOptions.AllowRedisplayFilter;
+import com.stripe.param.checkout.SessionCreateParams.ShippingAddressCollection;
+import com.stripe.param.checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry;
+
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Component
+public class StripePaymentGateway implements PaymentGateway {
+    private static final List<AllowedCountry> SHIPPING_COUNTRIES = List.of(AllowedCountry.US, AllowedCountry.CA,
+            AllowedCountry.GB, AllowedCountry.IE, AllowedCountry.DE, AllowedCountry.FR, AllowedCountry.NL,
+            AllowedCountry.AU, AllowedCountry.AE, AllowedCountry.PK);
+
+    private final StripeClient stripe;
+
+    public StripePaymentGateway(AppProperties props) {
+        this.stripe = new StripeClient(props.stripe().secretKey());
+    }
+
+    @FunctionalInterface
+    private interface StripeCall<T> {
+        T run() throws StripeException;
+    }
+
+    private static <T> T call(String what, StripeCall<T> call) {
+        try {
+            return call.run();
+        } catch (StripeException e) {
+            log.error("Stripe {} failed: {} (request {})", what, e.getMessage(), e.getRequestId());
+            throw new AppException(ErrorCode.PAYMENT_PROVIDER_ERROR);
+        }
+    }
+
+    private static RequestOptions idempotent(String key) {
+        return RequestOptions.builder().setIdempotencyKey(key).build();
+    }
+
+    @Override
+    public String createCustomer(UUID userId, String email, String name) {
+        CustomerCreateParams params = CustomerCreateParams.builder()
+                .setEmail(email).setName(name).putMetadata("userId", userId.toString()).build();
+        // The idempotency key turns two racing first checkouts into one Stripe customer.
+        return call("create customer", () -> stripe.v1().customers().create(params, idempotent("customer-" + userId)).getId());
+    }
+
+    @Override
+    public CheckoutSession createCheckoutSession(CheckoutRequest request) {
+        String orderId = request.orderId().toString();
+        SessionCreateParams.Builder params = SessionCreateParams.builder()
+                .setMode(SessionCreateParams.Mode.PAYMENT)
+                .setCustomer(request.customerId())
+                .setClientReferenceId(orderId)
+                .putMetadata("orderId", orderId)
+                .setPaymentIntentData(SessionCreateParams.PaymentIntentData.builder().putMetadata("orderId", orderId).build())
+                .setShippingAddressCollection(ShippingAddressCollection.builder().addAllAllowedCountry(SHIPPING_COUNTRIES).build())
+                // Cards saved through a SetupIntent are "unspecified"; without this filter Checkout hides them.
+                .setSavedPaymentMethodOptions(SavedPaymentMethodOptions.builder()
+                        .addAllowRedisplayFilter(AllowRedisplayFilter.ALWAYS)
+                        .addAllowRedisplayFilter(AllowRedisplayFilter.LIMITED)
+                        .addAllowRedisplayFilter(AllowRedisplayFilter.UNSPECIFIED)
+                        .build())
+                .setSuccessUrl(request.successUrl())
+                .setCancelUrl(request.cancelUrl());
+        for (CheckoutLine line : request.lines()) {
+            PriceData.ProductData.Builder product = PriceData.ProductData.builder().setName(line.name());
+            if (line.imageUrl() != null && line.imageUrl().startsWith("https://")) {
+                product.addImage(line.imageUrl());
+            }
+            params.addLineItem(LineItem.builder()
+                    .setQuantity((long) line.quantity())
+                    .setPriceData(PriceData.builder()
+                            .setCurrency(request.currency())
+                            .setUnitAmount(line.unitAmountCents())
+                            .setProductData(product.build())
+                            .build())
+                    .build());
+        }
+        var session = call("create checkout session",
+                () -> stripe.v1().checkout().sessions().create(params.build(), idempotent("checkout-" + orderId)));
+        return new CheckoutSession(session.getId(), session.getUrl());
+    }
+
+    @Override
+    public void expireCheckoutSession(String sessionId) {
+        call("expire checkout session", () -> stripe.v1().checkout().sessions().expire(sessionId));
+    }
+}

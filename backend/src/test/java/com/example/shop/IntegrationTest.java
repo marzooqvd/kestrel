@@ -3,9 +3,11 @@ package com.example.shop;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -15,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.example.shop.catalog.Category;
@@ -25,17 +28,24 @@ import com.example.shop.user.User;
 import com.example.shop.user.UserRepository;
 import com.example.shop.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
+import com.stripe.net.Webhook;
 
 /** One shared Spring context and database for every integration test; tests create their own uniquely named data. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
+@Import({ TestcontainersConfiguration.class, FakePaymentGateway.class })
 public abstract class IntegrationTest {
     protected static final String PASSWORD = "Password123!";
 
     @Autowired
     protected MockMvc mvc;
+
+    @Autowired
+    protected FakePaymentGateway stripe;
+
+    @Value("${app.stripe.webhook-secret}")
+    private String webhookSecret;
 
     @Autowired
     protected UserRepository userRepository;
@@ -94,6 +104,17 @@ public abstract class IntegrationTest {
         String body = result.getResponse().getContentAsString();
         return new Login(UUID.fromString(JsonPath.read(body, "$.user.id")), email, JsonPath.read(body, "$.accessToken"),
                 result.getResponse().getCookie("refresh_token").getValue());
+    }
+
+    /** Delivers a Stripe event signed the way Stripe signs it: HMAC-SHA256 of "timestamp.payload" with the endpoint secret. */
+    protected ResultActions stripeEvent(String eventId, String type, String object) throws Exception {
+        String payload = """
+                {"id": "%s", "object": "event", "type": "%s", "data": {"object": %s}}""".formatted(eventId, type, object);
+        long timestamp = Instant.now().getEpochSecond();
+        String signature = Webhook.Util.computeHmacSha256(webhookSecret, timestamp + "." + payload);
+        return mvc.perform(post("/webhooks/stripe").contentType(MediaType.APPLICATION_JSON)
+                .header("Stripe-Signature", "t=" + timestamp + ",v1=" + signature)
+                .content(payload));
     }
 
     protected static String json(MvcResult result) throws Exception {
