@@ -75,14 +75,18 @@ node smoke.mjs   # API run: auth, catalog, cart, a real Stripe sandbox payment, 
 node ui.mjs      # both apps: admin layout change shows on the storefront, UI checkout, dashboard refund
 ```
 
+```sh
+node scripts/comments.mjs   # lists any code comment and exits 1; the codebase keeps none
+```
+
 Both e2e runs need the whole stack from "Run it". They drive installed Google Chrome, because Stripe's hosted page never finishes loading in Playwright's bundled headless shell.
 
 ## How payments flow
 
-1. `POST /api/checkout` turns the cart into a `PENDING_PAYMENT` order and creates a Stripe Checkout Session with the order id in its metadata.
+1. `POST /api/checkout` turns the cart into a `PENDING_PAYMENT` order, reserves its stock, and creates a card-only Stripe Checkout Session in USD that expires after 31 minutes. Cancelling or expiring the order releases the stock.
 2. The customer pays on Stripe's hosted page.
-3. `checkout.session.completed` marks the order `PAID`, saves the shipping address, decrements stock, and clears the cart.
-4. An admin refund is saved as `PENDING` before Stripe is called. `charge.refunded` and `refund.updated` then settle it, and the order becomes `PARTIALLY_REFUNDED` or `REFUNDED`.
+3. `checkout.session.completed` marks the order `PAID`, saves the shipping address, and clears the cart. A payment that arrives for an order that is no longer payable is refunded in full automatically.
+4. An admin refund is saved as `PENDING` before Stripe is called. If Stripe rejects it, it becomes `FAILED`. If the outcome is unknown (a timeout), it stays `PENDING`, and a job retries it every minute with the same idempotency key. `charge.refunded` and `refund.updated` settle it, and the order becomes `PARTIALLY_REFUNDED` or `REFUNDED`.
 
 The webhook records each Stripe event id before it acts, so a redelivered event changes nothing. Each status change checks the current status first, so events that arrive out of order end in the same state.
 
@@ -91,7 +95,5 @@ The webhook records each Stripe event id before it acts, so a redelivered event 
 These are deliberate shortcuts for a local demo. Change them before any real deployment.
 
 - The seeder creates the accounts above on an empty database unless the `prod` Spring profile is active.
-- The refresh cookie has no `Secure` flag, because the apps run on plain `http://localhost`.
 - The admin app reaches the API through the Vite dev proxy at `/admin-api`. A production build needs the same path routed by a reverse proxy.
-- Checkout doesn't reserve stock. Two customers can pay for the last unit, and stock stops at 0.
-- `scripts/dev-stripe.sh` uses zsh and macOS `sed`.
+- A stuck Stripe 5xx on a refund is cached under its idempotency key for 24 hours, so that refund stays `PENDING` until a webhook settles it or the key expires.

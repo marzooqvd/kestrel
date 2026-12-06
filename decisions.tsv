@@ -19,3 +19,11 @@ ts	phase	decision	why	evidence	result
 2026-12-06T16:17:00Z	review	fixed reviewer flags: refund success after local failure, erase shipping data and exports, seeder off under prod, README test commands and demo limits	money and privacy bugs a user would hit	cbf62ef	96 tests green; SMOKE and UI E2E PASSED
 2026-12-06T16:17:00Z	review	left as documented demo limits: no stock reservation, no Secure cookie, admin needs a proxy in prod, two-tab refresh revokes the login	not bugs for a localhost demo; listed in README	README.md	open
 2026-12-06T16:17:00Z	cleanup	removed merged agent worktrees and branches; committed decisions.tsv	reviewer flagged leftovers and an uncommitted trail	git worktree list	done
+2026-12-06T22:24:26Z	start	second run: remove all comments, fix workarounds and reviewer flags	user request on 2026-12-07; rows before this were the first run's	this conversation	open
+2026-12-06T22:24:26Z	comments	built scripts/comments.mjs (finder + stripper) with self-tests	deterministic lexing beats hand edits over 509 comments; reruns as the final check	b4cdb3d	6 self-tests pass; 509 comments found
+2026-12-06T22:24:26Z	e2e	replaced the retried pay click with keyboard submit after disabling adaptive pricing and wallets on sessions	click was lost about 1 in 10 runs; the currency radio check also silently failed	6f1987a	12 of 12 probe runs paid
+2026-12-06T22:24:26Z	triage	accepted Comment Sicko's MUST KILLs except generating TS types from OpenAPI	out of scope; contract.md stays the source of truth	3b61991	open
+2026-12-06T23:09:24Z	merge	merged frontend and backend reviewer fixes; fixed leftover avatar quiet delete and catch-all 503s	agents' bars met; leftovers were the same swallowed-error pattern	fcf928b	122 backend, 69 frontend tests green
+2026-12-06T23:09:24Z	comments	stripped all 458 remaining comments with the tool	deterministic and rerunnable; finder now reports 0	fcf928b	check, build, all unit tests green after strip
+2026-12-06T23:09:24Z	infra	ran flyway repair on the dev database	stripping SQL comments changed the applied migration's checksum; schema unchanged	flyway validate ok	done
+2026-12-06T23:09:24Z	e2e	smoke now proves checkout reserves stock and cancel releases it	new behavior needed live proof	e2e/smoke.mjs	SMOKE PASSED, UI E2E PASSED

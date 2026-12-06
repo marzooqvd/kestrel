@@ -106,4 +106,15 @@ const done = await until('REFUNDED', async () => {
 });
 assert.equal(done.refundedCents, paid.totalCents);
 step('partial then full refund settled by webhook; over-refund rejected');
+const before = (await call('GET', `/products/${product.slug}`)).data.stock;
+await call('PUT', `/cart/items/${product.id}`, { token, body: { quantity: 3 } });
+const held = await call('POST', '/checkout', { token });
+assert.equal(held.status, 200, JSON.stringify(held.data));
+assert.equal((await call('GET', `/products/${product.slug}`)).data.stock, before - 3, 'checkout reserves stock');
+const cancelled = await call('PATCH', `/admin/orders/${held.data.orderId}/status`, { token: admin, body: { status: 'CANCELLED' } });
+assert.equal(cancelled.status, 200, JSON.stringify(cancelled.data));
+assert.equal(cancelled.data.status, 'CANCELLED');
+assert.equal((await call('GET', `/products/${product.slug}`)).data.stock, before, 'cancel releases stock');
+await call('DELETE', `/cart/items/${product.id}`, { token });
+step(`checkout reserves stock (${before} → ${before - 3}); admin cancel releases it`);
 console.log('\nSMOKE PASSED');
