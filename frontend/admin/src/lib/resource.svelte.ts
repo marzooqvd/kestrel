@@ -59,8 +59,8 @@ export function resource<T>(fetcher: () => Promise<T>) {
 }
 
 /** The current path with some query params changed; null, undefined and '' remove a param. */
-export function withParams(url: URL, updates: Record<string, string | number | null | undefined>): string {
-	const next = new URL(url);
+export function withParams(url: { href: string }, updates: Record<string, string | number | null | undefined>): string {
+	const next = new URL(url.href);
 	for (const [key, value] of Object.entries(updates)) {
 		if (value === null || value === undefined || value === '') next.searchParams.delete(key);
 		else next.searchParams.set(key, String(value));

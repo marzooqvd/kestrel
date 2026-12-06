@@ -136,5 +136,25 @@ export function validateLayout(layout: Layout): string[] {
 	return errors;
 }
 
+/** One line about a block's settings, for the block list. */
+export function blockSummary(block: Block): string {
+	switch (block.type) {
+		case 'gallery':
+			return block.props.style === 'grid' ? 'Grid' : 'Carousel';
+		case 'buyBox':
+			return [block.props.showStock && 'stock', block.props.showWishlist && 'wishlist'].filter(Boolean).join(', ') || 'Price and cart only';
+		case 'banner':
+			return block.props.text;
+		case 'richText':
+			return block.props.title || block.props.body;
+		case 'related':
+			return `${block.props.title || 'You might also like'} · ${block.props.limit}`;
+		case 'trustBadges':
+			return `${block.props.items.length} badge${block.props.items.length === 1 ? '' : 's'}`;
+		default:
+			return block.props.title || '';
+	}
+}
+
 /** Stable text for the unsaved-changes check. */
-export const snapshot = (layout: Layout | null) => JSON.stringify(layout);
+export const snapshot = (value: unknown) => JSON.stringify(value);
