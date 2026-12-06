@@ -22,8 +22,6 @@ import com.stripe.param.RefundListParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import com.stripe.param.checkout.SessionCreateParams.LineItem;
 import com.stripe.param.checkout.SessionCreateParams.LineItem.PriceData;
-import com.stripe.param.checkout.SessionCreateParams.SavedPaymentMethodOptions;
-import com.stripe.param.checkout.SessionCreateParams.SavedPaymentMethodOptions.AllowRedisplayFilter;
 import com.stripe.param.checkout.SessionCreateParams.ShippingAddressCollection;
 import com.stripe.param.checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry;
 
@@ -128,11 +126,6 @@ public class StripePaymentGateway implements PaymentGateway {
                 .setShippingAddressCollection(ShippingAddressCollection.builder().addAllAllowedCountry(SHIPPING_COUNTRIES).build())
                 .setAdaptivePricing(SessionCreateParams.AdaptivePricing.builder().setEnabled(false).build())
                 .addAllowedPaymentMethodType(SessionCreateParams.AllowedPaymentMethodType.CARD)
-                .setSavedPaymentMethodOptions(SavedPaymentMethodOptions.builder()
-                        .addAllowRedisplayFilter(AllowRedisplayFilter.ALWAYS)
-                        .addAllowRedisplayFilter(AllowRedisplayFilter.LIMITED)
-                        .addAllowRedisplayFilter(AllowRedisplayFilter.UNSPECIFIED)
-                        .build())
                 .setSuccessUrl(request.successUrl())
                 .setCancelUrl(request.cancelUrl())
                 .setExpiresAt(request.expiresAt().getEpochSecond());

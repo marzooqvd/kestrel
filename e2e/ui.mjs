@@ -55,6 +55,22 @@ try {
   await web.getByText('Your name appears on orders and receipts.').waitFor();
   assert.ok(!new URL(web.url()).pathname.startsWith('/login'), 'session survives a reload');
   step('customer session survives a page reload through the refresh cookie');
+  await web.goto(`${WEB}/account/cards`);
+  await web.getByRole('button', { name: 'Add card' }).click();
+  const address = web.frameLocator('iframe[src*="elements-inner-accessory-target"]').first();
+  const card = web.frameLocator('iframe[src*="elements-inner-accessory-target"]').nth(1);
+  await address.locator('#billingAddress-countryInput').selectOption('US');
+  await address.locator('select[name="administrativeArea"]').selectOption('CA');
+  await address.locator('#billingAddress-addressLine1Input').fill('1 Market St');
+  await address.locator('#billingAddress-localityInput').fill('San Francisco');
+  await address.locator('#billingAddress-postalCodeInput').fill('94105');
+  await card.locator('#payment-numberInput').fill('4242424242424242');
+  await card.locator('#payment-expiryInput').fill('12 / 34');
+  await card.locator('#payment-cvcInput').fill('123');
+  await web.getByRole('button', { name: 'Save card' }).click();
+  await web.getByText('Visa •••• 4242').waitFor({ timeout: 30_000 });
+  step('customer saves a card with billing details on the account page');
+
   await web.goto(`${WEB}/products/${product.slug}`);
   await web.getByText(marker).first().waitFor();
   await shot(web, 'website-product');
@@ -66,12 +82,12 @@ try {
   await web.getByText(product.name).first().waitFor();
   await web.getByRole('button', { name: 'Checkout' }).click();
   await web.waitForURL(/checkout\.stripe\.com/, { timeout: 30_000, waitUntil: 'domcontentloaded' });
-  await payStripeCheckout(web, email);
+  await payStripeCheckout(web, email, { savedCard: true });
   await web.waitForURL(/\/checkout\/success/, { waitUntil: 'domcontentloaded' });
   await web.getByText('Thank you for your order').waitFor({ timeout: 60_000 });
   await shot(web, 'website-success');
   const orderId = new URL(web.url()).searchParams.get('order');
-  step('customer checks out through the website and sees the paid confirmation');
+  step('Stripe Checkout offers the saved card and the customer pays with it');
 
   await admin.goto(`${ADMIN}/orders/${orderId}`);
   await admin.getByRole('button', { name: 'Issue refund' }).click();

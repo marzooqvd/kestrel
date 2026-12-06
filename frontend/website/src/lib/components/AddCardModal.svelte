@@ -2,10 +2,12 @@
 	import type { Stripe, StripeElements } from '@stripe/stripe-js';
 	import { Alert, Button, Modal, Spinner, toast } from '@shop/ui';
 	import { api, errorMessage } from '#lib/api.ts';
+	import { session } from '#lib/state.svelte.ts';
 
 	let { open = $bindable(false), onadded }: { open?: boolean; onadded: () => unknown } = $props();
 
 	let mountPoint: HTMLDivElement;
+	let addressPoint: HTMLDivElement;
 	let phase = $state<'loading' | 'ready' | 'saving'>('loading');
 	let error = $state('');
 	let stripe: Stripe | null = null;
@@ -42,7 +44,11 @@
 				if (cancelled) return;
 				stripe = instance;
 				elements = instance.elements({ clientSecret, appearance: appearance() });
-				const payment = elements.create('payment');
+				const user = session.user;
+				elements
+					.create('address', { mode: 'billing', defaultValues: { name: user ? `${user.firstName} ${user.lastName}` : '' } })
+					.mount(addressPoint);
+				const payment = elements.create('payment', { fields: { billingDetails: { email: 'never' } } });
 				payment.on('ready', () => (phase = 'ready'));
 				payment.mount(mountPoint);
 			} catch (e) {
@@ -52,6 +58,7 @@
 		return () => {
 			cancelled = true;
 			elements?.getElement('payment')?.destroy();
+			elements?.getElement('address')?.destroy();
 			stripe = elements = null;
 		};
 	});
@@ -63,7 +70,10 @@
 		const { error: stripeError } = await stripe.confirmSetup({
 			elements,
 			redirect: 'if_required',
-			confirmParams: { return_url: `${location.origin}/account/cards` }
+			confirmParams: {
+				return_url: `${location.origin}/account/cards`,
+				payment_method_data: { allow_redisplay: 'always', billing_details: { email: session.user?.email ?? '' } }
+			}
 		});
 		if (stripeError) {
 			error = stripeError.message ?? 'Your card couldn’t be saved.';
@@ -81,7 +91,10 @@
 	{#if phase === 'loading' && !error}
 		<p class="loading"><Spinner size={18} label="Loading" /> Loading the secure card form…</p>
 	{/if}
-	<div bind:this={mountPoint}></div>
+	<div class="fields">
+		<div bind:this={addressPoint}></div>
+		<div bind:this={mountPoint}></div>
+	</div>
 	{#snippet footer()}
 		<Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
 		<Button loading={phase === 'saving'} disabled={phase === 'loading'} onclick={save}>Save card</Button>
@@ -91,6 +104,10 @@
 <style>
 	.error {
 		margin-bottom: var(--space-4);
+	}
+	.fields {
+		display: grid;
+		gap: var(--space-4);
 	}
 	.loading {
 		display: flex;

@@ -113,7 +113,7 @@ type DataRequest = { id: string; type: 'EXPORT' | 'DELETE'; status: 'PENDING' | 
 | POST | `/me/password` | `{currentPassword, newPassword}` | 204 |
 | PUT | `/me/avatar` | multipart `file` (jpeg/png/webp, ≤ 5 MB) | `User` |
 | GET | `/me/cards` | | `Card[]` (Stripe payment methods of the user's Stripe customer) |
-| POST | `/me/cards/setup-intent` | | `{clientSecret, publishableKey}`; the website confirms it with Stripe.js Payment Element |
+| POST | `/me/cards/setup-intent` | | `{clientSecret, publishableKey}`. The website confirms it with Stripe.js: an Address Element in billing mode plus the Payment Element, sending the account email and `allow_redisplay: always`. Checkout only offers a saved card that has a billing name, email and address and `allow_redisplay: always`. |
 | DELETE | `/me/cards/{paymentMethodId}` | | 204 (detaches; 404 when it isn't the user's) |
 | GET | `/me/data-requests` | | `DataRequest[]` |
 | POST | `/me/data-requests` | `{type: 'EXPORT' \| 'DELETE'}` | 202 `DataRequest`. Processed asynchronously. EXPORT writes a JSON file (profile, orders, wishlist, cart) to `exports/` and exposes a presigned `downloadUrl` (24 h). DELETE anonymizes the profile (name, email, avatar), revokes every refresh token, detaches cards and soft-deletes the user. Orders stay for accounting, tied to the anonymized user. |
