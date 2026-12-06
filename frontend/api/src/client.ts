@@ -147,11 +147,8 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 		login: (input: LoginInput) => authenticate('/auth/login', input),
 		register: (input: RegisterInput) => authenticate('/auth/register', input),
 		async logout(): Promise<void> {
-			try {
-				await post<void>('/auth/logout');
-			} finally {
-				setSession(null);
-			}
+			await post<void>('/auth/logout');
+			setSession(null);
 		},
 		getUser: (): User | null => session?.user ?? null,
 		/** Called with the user after every sign-in, refresh and profile update, and with null on sign-out. */

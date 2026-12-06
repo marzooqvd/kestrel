@@ -148,6 +148,31 @@ describe('restoreSession', () => {
 	});
 });
 
+describe('logout', () => {
+	it('clears the session once the server has revoked the refresh cookie', async () => {
+		const fetch = vi.fn(async (input: RequestInfo | URL) =>
+			String(input).endsWith('/auth/logout') ? new Response(null, { status: 204 }) : json(200, { accessToken: 't1', expiresIn: 900, user })
+		);
+		const api = createApiClient({ baseUrl: '/api', fetch });
+		await api.login({ email: user.email, password: 'secret123' });
+
+		await api.logout();
+
+		expect(api.getUser()).toBeNull();
+	});
+
+	it('stays signed in and rejects when the server logout fails', async () => {
+		const fetch = vi.fn(async (input: RequestInfo | URL) =>
+			String(input).endsWith('/auth/logout') ? serverDown() : json(200, { accessToken: 't1', expiresIn: 900, user })
+		);
+		const api = createApiClient({ baseUrl: '/api', fetch });
+		await api.login({ email: user.email, password: 'secret123' });
+
+		await expect(api.logout()).rejects.toBeInstanceOf(ApiError);
+		expect(api.getUser()).toEqual(user);
+	});
+});
+
 describe('refresh across tabs', () => {
 	/** One browser cookie jar shared by tabs, and a backend that rotates the refresh cookie and revokes the login on reuse. */
 	function rotatingBackend() {
