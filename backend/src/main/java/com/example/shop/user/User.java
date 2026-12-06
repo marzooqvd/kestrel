@@ -7,6 +7,7 @@ import org.hibernate.annotations.SQLRestriction;
 
 import com.example.shop.common.converter.EmailConverter;
 import com.example.shop.common.entity.BaseEntity;
+import com.example.shop.common.utils.EmailUtils;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -46,5 +47,19 @@ public class User extends BaseEntity {
     private Instant emailVerifiedAt;
 
     @Column(name = "is_active", nullable = false)
-    private boolean active = false;
+    private boolean active = true;
+
+    private String avatarKey;
+
+    private String stripeCustomerId;
+
+    public static User of(String firstName, String lastName, String email, String passwordHash, UserRole role) {
+        User user = new User();
+        user.firstName = firstName;
+        user.lastName = lastName;
+        user.email = EmailUtils.normalize(email);
+        user.passwordHash = passwordHash;
+        user.role = role;
+        return user;
+    }
 }

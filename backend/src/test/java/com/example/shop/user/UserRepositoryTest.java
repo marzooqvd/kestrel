@@ -60,7 +60,7 @@ class UserRepositoryTest {
         assertThat(saved.getCreatedAt()).isNotNull();
         assertThat(saved.getUpdatedAt()).isNotNull();
         assertThat(saved.getRole()).isEqualTo(UserRole.CUSTOMER);
-        assertThat(saved.isActive()).isFalse();
+        assertThat(saved.isActive()).isTrue();
     }
 
     @Test

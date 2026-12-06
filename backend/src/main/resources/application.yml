@@ -1,8 +1,10 @@
 spring:
   application:
-    name: "demo"
+    name: shop
   config:
-    import: optional:file:.env[.properties]
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USERNAME}
@@ -11,12 +13,34 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate.default_batch_fetch_size: 50
   flyway:
     validate-migration-naming: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+server:
+  servlet:
+    context-path: /api
 
 app:
+  website-url: ${WEBSITE_URL:http://localhost:5173}
+  cors-origins: http://localhost:5173,http://localhost:5174
   jwt:
     access-token-secret: ${JWT_ACCESS_SECRET}
-    refresh-token-secret: ${JWT_REFRESH_SECRET}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:7d}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY}
+    publishable-key: ${STRIPE_PUBLISHABLE_KEY}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  s3:
+    endpoint: ${S3_ENDPOINT}
+    bucket: ${S3_BUCKET}
+    public-base-url: ${S3_PUBLIC_BASE_URL}
+    region: ${AWS_REGION:us-east-1}
+    access-key-id: ${AWS_ACCESS_KEY_ID}
+    secret-access-key: ${AWS_SECRET_ACCESS_KEY}
