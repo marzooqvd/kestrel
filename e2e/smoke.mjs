@@ -2,6 +2,7 @@
 // Pays a real Stripe Checkout (sandbox, card 4242) in headless Chrome, then refunds it from the admin API.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { payStripeCheckout } from './stripe.mjs';
 
 const API = process.env.API ?? 'http://localhost:8080/api';
 const step = (msg) => console.log(`✓ ${msg}`);
@@ -80,37 +81,10 @@ step('wishlist and cart');
 const co = await call('POST', '/checkout', { token });
 assert.equal(co.status, 200, JSON.stringify(co.data));
 assert.match(co.data.checkoutUrl, /^https:\/\/checkout\.stripe\.com\//);
-// The bundled headless shell never gets past Stripe's loading skeleton; installed Chrome does.
 const browser = await chromium.launch({ channel: 'chrome' });
 const pg = await browser.newPage();
 await pg.goto(co.data.checkoutUrl, { waitUntil: 'domcontentloaded' });
-const currency = pg.frameLocator('iframe[src*="elements-inner-currency-selector"]');
-await currency.locator('#currency-usd').check({ force: true, timeout: 10_000 }).catch(() => {});
-const form = pg.frameLocator('iframe[src*="elements-inner-habanero"]');
-await form.locator('#payment-numberInput').waitFor({ timeout: 60_000 });
-const emailInput = form.locator('#linkAuthentication-emailInput');
-if (await emailInput.isEditable().catch(() => false) && !(await emailInput.inputValue())) await emailInput.fill(email);
-await form.locator('#shippingAddress-nameInput').fill('Smoke Test');
-await form.locator('#shippingAddress-countryInput').selectOption('US');
-await form.locator('#shippingAddress-addressLine1Input').fill('1 Market St');
-await form.locator('#shippingAddress-localityInput').fill('San Francisco');
-await form.locator('#shippingAddress-postalCodeInput').fill('94105');
-await form.locator('select[name="administrativeArea"]').selectOption('CA').catch(() => {});
-await form.locator('#payment-numberInput').fill('4242424242424242');
-await form.locator('#payment-expiryInput').fill('12 / 34');
-await form.locator('#payment-cvcInput').fill('123');
-await form.locator('#payment-linkOptInInput').uncheck().catch(() => {});
-// The first click is sometimes swallowed while the form re-validates; a session can only be paid once, so retrying is safe.
-let paidRedirect = false;
-pg.on('request', (r) => { if (/\/checkout\/success/.test(r.url())) paidRedirect = true; });
-for (let i = 0; i < 5 && !paidRedirect; i++) {
-  await form.locator('[data-testid="payment-form-submit-button"]').click().catch(() => {});
-  await until('success redirect', async () => paidRedirect, 20_000).catch(() => {});
-}
-if (!paidRedirect) {
-  await pg.screenshot({ path: 'checkout-failure.png' });
-  throw new Error('Stripe Checkout never redirected to the success URL');
-}
+await payStripeCheckout(pg, email);
 await browser.close();
 step('paid Stripe Checkout in headless Chrome');
 

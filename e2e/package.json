@@ -2,6 +2,11 @@
   "name": "shop-e2e",
   "private": true,
   "type": "module",
-  "scripts": { "smoke": "node smoke.mjs" },
-  "devDependencies": { "playwright": "1.65.2" }
+  "scripts": {
+    "smoke": "node smoke.mjs",
+    "ui": "node ui.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
 }
