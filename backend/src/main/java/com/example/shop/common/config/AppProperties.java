@@ -29,6 +29,12 @@ public record AppProperties(
 
     /** webhookSecret stays empty until `stripe listen` prints one; the webhook rejects every delivery until then. */
     public record Stripe(@NotBlank String secretKey, @NotBlank String publishableKey, String webhookSecret) {
+        /** .env values pick up stray spaces, and Stripe rejects a key that contains any. */
+        public Stripe {
+            secretKey = secretKey == null ? null : secretKey.strip();
+            publishableKey = publishableKey == null ? null : publishableKey.strip();
+            webhookSecret = webhookSecret == null ? null : webhookSecret.strip();
+        }
     }
 
     public record S3(
