@@ -1,5 +1,5 @@
 // End-to-end smoke run against the live stack: API on :8080, Stripe CLI forwarding webhooks.
-// Pays a real Stripe Checkout (sandbox, card 4242) in headless Chromium, then refunds it from the admin API.
+// Pays a real Stripe Checkout (sandbox, card 4242) in headless Chrome, then refunds it from the admin API.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -80,29 +80,39 @@ step('wishlist and cart');
 const co = await call('POST', '/checkout', { token });
 assert.equal(co.status, 200, JSON.stringify(co.data));
 assert.match(co.data.checkoutUrl, /^https:\/\/checkout\.stripe\.com\//);
-const browser = await chromium.launch();
+// The bundled headless shell never gets past Stripe's loading skeleton; installed Chrome does.
+const browser = await chromium.launch({ channel: 'chrome' });
 const pg = await browser.newPage();
-await pg.goto(co.data.checkoutUrl);
-// Saved-card accordions differ per account; pick the card form when shown.
-const cardTab = pg.locator('[data-testid="card-accordion-item-button"]');
-if (await cardTab.isVisible().catch(() => false)) await cardTab.click();
-await pg.fill('#cardNumber', '4242424242424242');
-await pg.fill('#cardExpiry', '12 / 34');
-await pg.fill('#cardCvc', '123');
-await pg.fill('#billingName', 'Smoke Test');
-if (await pg.locator('#shippingName').isVisible().catch(() => false)) await pg.fill('#shippingName', 'Smoke Test');
-await pg.selectOption('#shippingCountry', 'US').catch(() => {});
-await pg.fill('#shippingAddressLine1', '1 Market St');
-await pg.fill('#shippingLocality', 'San Francisco');
-await pg.fill('#shippingPostalCode', '94105');
-await pg.selectOption('#shippingAdministrativeArea', 'CA').catch(() => {});
-await pg.locator('[data-testid="hosted-payment-submit-button"]').click();
-await pg.waitForURL(/\/checkout\/success/, { timeout: 60_000 }).catch(async (e) => {
-  await pg.screenshot({ path: 'checkout-failure.png', fullPage: true });
-  throw e;
-});
+await pg.goto(co.data.checkoutUrl, { waitUntil: 'domcontentloaded' });
+const currency = pg.frameLocator('iframe[src*="elements-inner-currency-selector"]');
+await currency.locator('#currency-usd').check({ force: true, timeout: 10_000 }).catch(() => {});
+const form = pg.frameLocator('iframe[src*="elements-inner-habanero"]');
+await form.locator('#payment-numberInput').waitFor({ timeout: 60_000 });
+const emailInput = form.locator('#linkAuthentication-emailInput');
+if (await emailInput.isEditable().catch(() => false) && !(await emailInput.inputValue())) await emailInput.fill(email);
+await form.locator('#shippingAddress-nameInput').fill('Smoke Test');
+await form.locator('#shippingAddress-countryInput').selectOption('US');
+await form.locator('#shippingAddress-addressLine1Input').fill('1 Market St');
+await form.locator('#shippingAddress-localityInput').fill('San Francisco');
+await form.locator('#shippingAddress-postalCodeInput').fill('94105');
+await form.locator('select[name="administrativeArea"]').selectOption('CA').catch(() => {});
+await form.locator('#payment-numberInput').fill('4242424242424242');
+await form.locator('#payment-expiryInput').fill('12 / 34');
+await form.locator('#payment-cvcInput').fill('123');
+await form.locator('#payment-linkOptInInput').uncheck().catch(() => {});
+// The first click is sometimes swallowed while the form re-validates; a session can only be paid once, so retrying is safe.
+let paidRedirect = false;
+pg.on('request', (r) => { if (/\/checkout\/success/.test(r.url())) paidRedirect = true; });
+for (let i = 0; i < 5 && !paidRedirect; i++) {
+  await form.locator('[data-testid="payment-form-submit-button"]').click().catch(() => {});
+  await until('success redirect', async () => paidRedirect, 20_000).catch(() => {});
+}
+if (!paidRedirect) {
+  await pg.screenshot({ path: 'checkout-failure.png' });
+  throw new Error('Stripe Checkout never redirected to the success URL');
+}
 await browser.close();
-step('paid Stripe Checkout in headless Chromium');
+step('paid Stripe Checkout in headless Chrome');
 
 const paid = await until('order PAID via webhook', async () => {
   const o = (await call('GET', `/orders/${co.data.orderId}`, { token })).data;
