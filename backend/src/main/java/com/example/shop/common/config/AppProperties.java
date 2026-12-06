@@ -10,6 +10,7 @@ import org.springframework.validation.annotation.Validated;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 @Validated
@@ -17,6 +18,7 @@ import jakarta.validation.constraints.Size;
 public record AppProperties(
         @NotBlank String websiteUrl,
         @NotNull List<String> corsOrigins,
+        @NotNull @Pattern(regexp = "[a-z]{3}") String storeCurrency,
         @Valid @NotNull Jwt jwt,
         @Valid @NotNull Stripe stripe,
         @Valid @NotNull S3 s3) {

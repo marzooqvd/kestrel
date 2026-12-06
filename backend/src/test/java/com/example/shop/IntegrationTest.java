@@ -81,6 +81,7 @@ public abstract class IntegrationTest {
         product.setName(unique("Item"));
         product.setSlug(unique("item"));
         product.setPriceCents(priceCents);
+        product.setCurrency("usd");
         product.setStock(stock);
         product.setCategoryId(category.getId());
         product.getImages().add("https://img.test/item.jpg");

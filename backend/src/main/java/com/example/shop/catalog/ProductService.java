@@ -22,6 +22,7 @@ import com.example.shop.catalog.CatalogDtos.ProductDetail;
 import com.example.shop.catalog.CatalogDtos.ProductInput;
 import com.example.shop.catalog.CatalogDtos.ProductQuery;
 import com.example.shop.catalog.CatalogDtos.ProductSummary;
+import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
 import com.example.shop.common.utils.Slugs;
@@ -40,6 +41,7 @@ public class ProductService {
     private final CategoryRepository categories;
     private final CategoryService categoryService;
     private final LayoutService layoutService;
+    private final AppProperties props;
 
     /** null categoryIds means no category filter; an empty set matches nothing. */
     private record Filter(Set<UUID> categoryIds, String q, Long minPrice, Long maxPrice, Boolean inStock, Boolean active) {
@@ -112,6 +114,9 @@ public class ProductService {
     }
 
     private void apply(Product product, ProductInput input) {
+        if (!input.currency().equals(props.storeCurrency())) {
+            throw new AppException(ErrorCode.CURRENCY_NOT_SUPPORTED, props.storeCurrency());
+        }
         if (!categories.existsById(input.categoryId())) {
             throw new AppException(ErrorCode.INVALID_CATEGORY, input.categoryId());
         }

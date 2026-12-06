@@ -17,6 +17,7 @@ import com.example.shop.catalog.CategoryRepository;
 import com.example.shop.catalog.Layout;
 import com.example.shop.catalog.Product;
 import com.example.shop.catalog.ProductRepository;
+import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.utils.Slugs;
 import com.example.shop.user.User;
 import com.example.shop.user.UserRepository;
@@ -37,6 +38,7 @@ public class DevDataSeeder implements ApplicationRunner {
     private final CategoryRepository categories;
     private final ProductRepository products;
     private final PasswordEncoder passwordEncoder;
+    private final AppProperties props;
 
     private record Item(String name, long priceCents, int stock, String description, Map<String, String> attributes) {
     }
@@ -205,6 +207,7 @@ public class DevDataSeeder implements ApplicationRunner {
             product.setSlug(slug);
             product.setDescription(item.description());
             product.setPriceCents(item.priceCents());
+            product.setCurrency(props.storeCurrency());
             product.setStock(item.stock());
             product.setCategoryId(category.getId());
             product.setImages(new ArrayList<>(IntStream.rangeClosed(1, 3)

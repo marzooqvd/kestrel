@@ -34,7 +34,7 @@ public class Product extends BaseEntity {
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(length = 3)
-    private String currency = "usd";
+    private String currency;
 
     private int stock;
 

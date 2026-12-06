@@ -16,6 +16,7 @@ import com.example.shop.catalog.CatalogDtos.ProductSummary;
 import com.example.shop.catalog.Product;
 import com.example.shop.catalog.ProductRepository;
 import com.example.shop.catalog.ProductService;
+import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
 
@@ -31,6 +32,7 @@ public class CartService {
     private final JdbcClient jdbc;
     private final ProductRepository products;
     private final ProductService productService;
+    private final AppProperties props;
 
     public record CartLine(ProductSummary product, int quantity, long lineTotalCents) {
     }
@@ -47,7 +49,6 @@ public class CartService {
     public record MergeRequest(@NotNull List<@Valid @NotNull MergeItem> items) {
     }
 
-    /** Lines whose product is still for sale, oldest first; currency is the products' own (all usd today). */
     @Transactional(readOnly = true)
     public Cart get(UUID userId) {
         Map<UUID, Integer> quantities = quantities(userId);
@@ -61,8 +62,7 @@ public class CartService {
             int quantity = quantities.get(ordered.get(i).getId());
             lines.add(new CartLine(summaries.get(i), quantity, quantity * ordered.get(i).getPriceCents()));
         }
-        return new Cart(lines, lines.stream().mapToLong(CartLine::lineTotalCents).sum(),
-                ordered.isEmpty() ? "usd" : ordered.getFirst().getCurrency(),
+        return new Cart(lines, lines.stream().mapToLong(CartLine::lineTotalCents).sum(), props.storeCurrency(),
                 lines.stream().mapToInt(CartLine::quantity).sum());
     }
 

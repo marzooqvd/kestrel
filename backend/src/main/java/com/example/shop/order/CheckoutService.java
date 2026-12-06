@@ -67,6 +67,6 @@ public class CheckoutService {
                 .map(p -> new OrderItem(p.getId(), p.getName(), p.firstImage(), p.getPriceCents(), quantities.get(p.getId())))
                 .toList();
         Customer customer = entityManager.getReference(Customer.class, userId);
-        return orders.save(Order.place(customer, lines.getFirst().getCurrency(), items));
+        return orders.save(Order.place(customer, props.storeCurrency(), items));
     }
 }
