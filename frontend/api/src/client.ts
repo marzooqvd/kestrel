@@ -95,10 +95,11 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 
 	async function doRefresh(): Promise<boolean> {
 		const res = await acrossTabs(() => send('POST', '/auth/refresh', {}));
-		if (!res.ok) {
+		if (res.status === 401 || res.status === 204) {
 			setSession(null);
 			return false;
 		}
+		if (!res.ok) throw new ApiError(await readProblem(res));
 		const auth = (await res.json()) as AuthResponse;
 		setSession({ accessToken: auth.accessToken, user: auth.user });
 		return true;
