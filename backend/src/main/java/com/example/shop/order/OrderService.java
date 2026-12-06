@@ -6,7 +6,6 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +29,7 @@ public class OrderService {
     private final OrderRepository orders;
     private final RefundRepository refunds;
     private final CartService cartService;
-    private final JdbcClient jdbc;
+    private final StockReservations reservations;
 
     @Transactional(readOnly = true)
     public PageResponse<OrderSummary> list(UUID userId, Integer page, Integer size) {
@@ -63,12 +62,6 @@ public class OrderService {
             log.info("Order {} is already {}, ignoring payment of session {}", order.getNumber(), order.getStatus(), sessionId);
             return;
         }
-        for (OrderItem item : order.getItems()) {
-            // Clamp at zero: an oversell must not fail the webhook and make Stripe retry forever.
-            jdbc.sql("UPDATE products SET stock = GREATEST(stock - ?, 0), updated_at = now() WHERE id = ?")
-                    .params(item.getQuantity(), item.getProductId())
-                    .update();
-        }
         cartService.clear(order.getCustomer().getId());
         log.info("Order {} paid", order.getNumber());
     }
@@ -76,7 +69,8 @@ public class OrderService {
     /** checkout.session.expired. */
     public void expireCheckout(UUID orderId, String sessionId) {
         lock(orderId, sessionId).ifPresentOrElse(
-                order -> log.info("Order {} {} on session expiry", order.getNumber(), order.cancelUnpaid() ? "cancelled" : "kept"),
+                order -> log.info("Order {} {} on session expiry", order.getNumber(),
+                        reservations.cancelUnpaid(order) ? "cancelled" : "kept"),
                 () -> log.warn("Checkout session {} expired but no order matches (orderId {})", sessionId, orderId));
     }
 

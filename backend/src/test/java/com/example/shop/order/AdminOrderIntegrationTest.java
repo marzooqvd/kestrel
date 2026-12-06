@@ -54,6 +54,10 @@ class AdminOrderIntegrationTest extends IntegrationTest {
                 .formatted(stripeRefundId, status, refundId);
     }
 
+    private int stockOf(Product product) {
+        return productRepository.findById(product.getId()).orElseThrow().getStock();
+    }
+
     private ResultActions order(UUID orderId) throws Exception {
         return mvc.perform(manager.auth(get("/admin/orders/{id}", orderId)));
     }
@@ -67,11 +71,16 @@ class AdminOrderIntegrationTest extends IntegrationTest {
         setStatus(paid, "DELIVERED").andExpect(status().isOk());
         setStatus(paid, "SHIPPED").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(6002));
 
-        addToCart(customer, newProduct(500, 5), 1);
+        Product held = newProduct(500, 5);
+        addToCart(customer, held, 2);
         UUID pending = checkout(customer);
+        assertThat(stockOf(held)).isEqualTo(3);
         setStatus(pending, "SHIPPED").andExpect(status().isConflict());
         setStatus(pending, "CANCELLED").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(stripe.expiredSessions).hasSizeGreaterThan(0);
+        assertThat(stockOf(held)).isEqualTo(5);
+        setStatus(pending, "CANCELLED").andExpect(status().isConflict());
+        assertThat(stockOf(held)).isEqualTo(5);
         mvc.perform(manager.auth(patch("/admin/orders/{id}/status", pending)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\": \"LOST\"}")).andExpect(status().isBadRequest());
     }

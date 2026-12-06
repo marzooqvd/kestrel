@@ -124,7 +124,8 @@ public class StripePaymentGateway implements PaymentGateway {
                         .addAllowRedisplayFilter(AllowRedisplayFilter.UNSPECIFIED)
                         .build())
                 .setSuccessUrl(request.successUrl())
-                .setCancelUrl(request.cancelUrl());
+                .setCancelUrl(request.cancelUrl())
+                .setExpiresAt(request.expiresAt().getEpochSecond());
         for (CheckoutLine line : request.lines()) {
             PriceData.ProductData.Builder product = PriceData.ProductData.builder().setName(line.name());
             if (line.imageUrl() != null && line.imageUrl().startsWith("https://")) {

@@ -1,5 +1,6 @@
 package com.example.shop.payment;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -10,7 +11,8 @@ public interface PaymentGateway {
     }
 
     record CheckoutRequest(
-            UUID orderId, String customerId, String currency, List<CheckoutLine> lines, String successUrl, String cancelUrl) {
+            UUID orderId, String customerId, String currency, List<CheckoutLine> lines, String successUrl, String cancelUrl,
+            Instant expiresAt) {
     }
 
     record CheckoutSession(String id, String url) {

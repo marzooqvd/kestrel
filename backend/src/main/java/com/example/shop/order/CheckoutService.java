@@ -1,5 +1,7 @@
 package com.example.shop.order;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +27,8 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class CheckoutService {
+    private static final Duration PAYMENT_WINDOW = Duration.ofMinutes(31);
+
     private final CartService cartService;
     private final ProductRepository products;
     private final OrderRepository orders;
@@ -33,8 +37,8 @@ public class CheckoutService {
     private final PaymentGateway gateway;
     private final TransactionTemplate tx;
     private final AppProperties props;
+    private final StockReservations reservations;
 
-    /** Stripe is called between two short transactions, never while holding database locks. */
     public CheckoutResponse checkout(UUID userId) {
         Order order = tx.execute(status -> placeOrder(userId));
         try {
@@ -43,11 +47,12 @@ public class CheckoutService {
                     .map(i -> new CheckoutLine(i.getProductName(), i.getImageUrl(), i.getUnitPriceCents(), i.getQuantity()))
                     .toList();
             var session = gateway.createCheckoutSession(new CheckoutRequest(order.getId(), customerId, order.getCurrency(),
-                    lines, props.websiteUrl() + "/checkout/success?order=" + order.getId(), props.websiteUrl() + "/cart"));
+                    lines, props.websiteUrl() + "/checkout/success?order=" + order.getId(), props.websiteUrl() + "/cart",
+                    Instant.now().plus(PAYMENT_WINDOW)));
             tx.executeWithoutResult(status -> orders.findById(order.getId()).orElseThrow().attachCheckoutSession(session.id()));
             return new CheckoutResponse(order.getId(), session.url());
         } catch (RuntimeException e) {
-            tx.executeWithoutResult(status -> orders.findById(order.getId()).ifPresent(Order::cancelUnpaid));
+            tx.executeWithoutResult(status -> orders.lockById(order.getId()).ifPresent(reservations::cancelUnpaid));
             throw e;
         }
     }
@@ -58,15 +63,11 @@ public class CheckoutService {
         if (lines.isEmpty()) {
             throw new AppException(ErrorCode.CART_EMPTY);
         }
-        for (Product product : lines) {
-            if (quantities.get(product.getId()) > product.getStock()) {
-                throw new AppException(ErrorCode.INSUFFICIENT_STOCK, product.getStock(), product.getName());
-            }
-        }
         List<OrderItem> items = lines.stream()
                 .map(p -> new OrderItem(p.getId(), p.getName(), p.firstImage(), p.getPriceCents(), quantities.get(p.getId())))
                 .toList();
-        Customer customer = entityManager.getReference(Customer.class, userId);
-        return orders.save(Order.place(customer, props.storeCurrency(), items));
+        Order order = Order.place(entityManager.getReference(Customer.class, userId), props.storeCurrency(), items);
+        reservations.reserve(order);
+        return orders.save(order);
     }
 }

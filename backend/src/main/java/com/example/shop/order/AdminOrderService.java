@@ -28,6 +28,7 @@ public class AdminOrderService {
     private final RefundRepository refunds;
     private final PaymentGateway gateway;
     private final TransactionTemplate tx;
+    private final StockReservations reservations;
 
     @Transactional(readOnly = true)
     public PageResponse<OrderSummary> list(OrderStatus status, String q, Integer page, Integer size) {
@@ -71,9 +72,10 @@ public class AdminOrderService {
         }
         return tx.execute(s -> {
             Order order = orders.lockById(id).orElseThrow(() -> notFound());
-            // The expired-session webhook may have cancelled it while we talked to Stripe; that is the outcome we wanted.
-            if (!(target == OrderStatus.CANCELLED && order.getStatus() == OrderStatus.CANCELLED)) {
+            if (target != OrderStatus.CANCELLED) {
                 order.moveManuallyTo(target);
+            } else if (!reservations.cancelUnpaid(order) && order.getStatus() != OrderStatus.CANCELLED) {
+                throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION, order.getStatus(), target);
             }
             return OrderDetail.of(order);
         });
