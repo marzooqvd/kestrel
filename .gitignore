@@ -10,3 +10,4 @@ dist/
 .vscode/
 decisions.tsv
 .audit/
+.claude/worktrees/

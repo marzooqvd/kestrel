@@ -156,7 +156,7 @@ Every transition is guarded by the current status, so replays and out-of-order d
 | PUT | `/admin/settings/product-layout` | `Layout` → `Layout` |
 | GET | `/admin/orders` | `status`, `q` (order number or customer email), `page`, `size` → `Page<OrderSummary>` |
 | GET | `/admin/orders/{id}` | `OrderDetail` |
-| PATCH | `/admin/orders/{id}/status` | `{status}`. Allowed transitions are PAID → SHIPPED → DELIVERED, plus PENDING_PAYMENT → CANCELLED. Anything else is 409 code 6002. |
+| PATCH | `/admin/orders/{id}/status` | `{status}`. Allowed transitions are PAID → SHIPPED → DELIVERED, plus PENDING_PAYMENT → CANCELLED. Anything else is 409 code 6002. → `OrderDetail` |
 | POST | `/admin/orders/{id}/refunds` | `{amountCents, reason}` → 201 `Refund` (`PENDING`). Only PAID, SHIPPED, DELIVERED or PARTIALLY_REFUNDED orders qualify, and the amount must be ≤ total − refunded − pending refunds (409 code 6003). The webhook settles it. |
 | GET | `/admin/users` | `q`, `role`, `page`, `size` → `Page<User>` (ADMIN) |
 | POST | `/admin/users` | `{firstName, lastName, email, password, role}` → 201 `User` (ADMIN) |
@@ -182,4 +182,4 @@ type Props = {
 };
 ```
 
-Rendering rule: a 12-column grid. `full` spans 12 columns. `half` spans 6 on screens ≥ 900px and 12 below, so two consecutive halves sit side by side. The website skips unknown block types. The backend rejects unknown types or widths, a missing id, and more than 20 blocks (400 code 4005).
+Rendering rule: a 12-column grid. `full` spans 12 columns. `half` spans 6 when the layout container is ≥ 900px wide (a container query, so the admin preview pane behaves like the page) and 12 below, so two consecutive halves sit side by side. The website skips unknown block types. The backend rejects unknown types or widths, a missing id, and more than 20 blocks (400 code 4005).
