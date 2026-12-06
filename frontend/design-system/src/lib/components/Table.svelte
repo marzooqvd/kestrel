@@ -25,6 +25,8 @@
 		/** Makes rows clickable, with a hover state. */
 		onrowclick?: (row: Row) => void;
 		caption?: string;
+		/** Shorter rows for data-heavy back-office lists. */
+		dense?: boolean;
 		class?: string;
 	};
 
@@ -37,11 +39,12 @@
 		empty,
 		onrowclick,
 		caption,
+		dense = false,
 		class: className
 	}: Props = $props();
 </script>
 
-<div class={['wrap', className]}>
+<div class={['wrap', { dense }, className]}>
 	<table>
 		{#if caption}<caption class="k-sr-only">{caption}</caption>{/if}
 		<thead>
@@ -105,6 +108,10 @@
 		padding: var(--space-2) var(--space-4);
 		border-bottom: 1px solid var(--color-border-subtle);
 		vertical-align: middle;
+	}
+	.dense td {
+		height: 2.875rem;
+		padding-block: var(--space-1-5);
 	}
 	tbody tr:last-child td {
 		border-bottom: 0;

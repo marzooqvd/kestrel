@@ -12,6 +12,7 @@ export { default as EmptyState } from './components/EmptyState.svelte';
 export { default as Field } from './components/Field.svelte';
 export { default as IconButton } from './components/IconButton.svelte';
 export { default as Input } from './components/Input.svelte';
+export { default as Menu, type MenuItem, type MenuTriggerProps } from './components/Menu.svelte';
 export { default as Modal } from './components/Modal.svelte';
 export { default as Pagination } from './components/Pagination.svelte';
 export { default as Price } from './components/Price.svelte';
