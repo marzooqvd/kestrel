@@ -79,15 +79,18 @@
 		</div>
 	{/if}
 
-	<table class="k-sr-only">
-		<caption>Revenue per day, last 30 days</caption>
-		<thead><tr><th scope="col">Day</th><th scope="col">Revenue</th></tr></thead>
-		<tbody>
-			{#each data as point (point.date)}
-				<tr><td>{dayLong.format(new Date(point.date))}</td><td>{formatMoney(point.revenueCents, currency)}</td></tr>
-			{/each}
-		</tbody>
-	</table>
+	<!-- A table ignores height, so the visually hidden box wraps it rather than sitting on it. -->
+	<div class="k-sr-only">
+		<table>
+			<caption>Revenue per day, last 30 days</caption>
+			<thead><tr><th scope="col">Day</th><th scope="col">Revenue</th></tr></thead>
+			<tbody>
+				{#each data as point (point.date)}
+					<tr><td>{dayLong.format(new Date(point.date))}</td><td>{formatMoney(point.revenueCents, currency)}</td></tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
 </div>
 
 <style>
