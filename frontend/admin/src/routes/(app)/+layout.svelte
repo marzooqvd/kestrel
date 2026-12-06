@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar, Menu } from '@shop/ui';
+	import { Avatar, Menu, toast } from '@shop/ui';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -7,6 +7,7 @@
 	import { sectionOf, sectionsFor } from '#lib/access.ts';
 	import { api } from '#lib/api.ts';
 	import BrandMark from '#lib/components/BrandMark.svelte';
+	import { errorMessage } from '#lib/resource.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 
 	let { children } = $props();
@@ -62,7 +63,13 @@
 				<span class="crumb">{current?.label ?? ''}</span>
 
 				<Menu
-					items={[{ label: 'Sign out', icon: LogOut, onselect: () => api.logout().catch(() => {}) }]}
+					items={[
+						{
+							label: 'Sign out',
+							icon: LogOut,
+							onselect: () => api.logout().catch((e) => toast.error('Could not sign out', errorMessage(e)))
+						}
+					]}
 				>
 					{#snippet trigger(props)}
 						<button type="button" class="user" {...props} aria-label="Account menu for {fullName}">

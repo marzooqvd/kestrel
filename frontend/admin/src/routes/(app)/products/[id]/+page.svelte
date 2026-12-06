@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ApiError, type AdminProduct, type Category, type Layout, type ProductDetail } from '@shop/api';
+	import { ApiError, STORE_CURRENCY, type AdminProduct, type Category, type Layout, type ProductDetail } from '@shop/api';
 	import { Alert, Badge, Button, Skeleton, Tabs, toast } from '@shop/ui';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -32,8 +32,9 @@
 	let formError = $state<string | null>(null);
 	let layoutErrors = $state<string[]>([]);
 
+	let deleted = false;
 	const dirty = $derived(draft !== undefined && snapshot(draft) !== saved);
-	confirmLeavingWhen(() => dirty);
+	confirmLeavingWhen(() => dirty && !deleted);
 
 	// The preview shows the draft's details, so price or image edits appear before saving.
 	const preview = $derived.by((): ProductDetail | null => {
@@ -42,9 +43,7 @@
 			...product,
 			name: draft.name || product.name,
 			description: draft.description,
-			priceCents: parseAmount(draft.price, draft.currency) ?? product.priceCents,
-			currency: draft.currency,
-			stock: Number(draft.stock) || 0,
+			priceCents: parseAmount(draft.price, STORE_CURRENCY) ?? product.priceCents,
 			images: draft.images,
 			imageUrl: draft.images[0] ?? null,
 			attributes: Object.fromEntries(draft.attributes.filter((a) => a.key.trim()).map((a) => [a.key, a.value]))
@@ -122,7 +121,7 @@
 		deleteBusy = true;
 		try {
 			await api.admin.products.delete(product.id);
-			saved = snapshot(draft); // nothing left to lose
+			deleted = true;
 			toast.success('Product deleted', product.name);
 			await goto('/products');
 		} catch (e) {

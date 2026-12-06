@@ -17,6 +17,9 @@
 	let menuOpen = $state(false);
 	afterNavigate(() => (menuOpen = false));
 
+	let headerHeight = $state(0);
+	$effect(() => document.documentElement.style.setProperty('--site-header-h', `${headerHeight}px`));
+
 	const user = $derived(session.user);
 	const query = $derived(page.url.pathname.startsWith('/shop') ? (page.url.searchParams.get('q') ?? '') : '');
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -28,7 +31,7 @@
 	}
 </script>
 
-<header class="header">
+<header class="header" bind:offsetHeight={headerHeight}>
 	<div class="k-container bar">
 		<span class="menu-button">
 			<IconButton icon={Menu} label="Menu" onclick={() => (menuOpen = true)} />

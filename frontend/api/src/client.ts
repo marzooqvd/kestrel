@@ -95,10 +95,11 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 
 	async function doRefresh(): Promise<boolean> {
 		const res = await acrossTabs(() => send('POST', '/auth/refresh', {}));
-		if (!res.ok) {
+		if (res.status === 401 || res.status === 204) {
 			setSession(null);
 			return false;
 		}
+		if (!res.ok) throw new ApiError(await readProblem(res));
 		const auth = (await res.json()) as AuthResponse;
 		setSession({ accessToken: auth.accessToken, user: auth.user });
 		return true;
@@ -146,11 +147,8 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 		login: (input: LoginInput) => authenticate('/auth/login', input),
 		register: (input: RegisterInput) => authenticate('/auth/register', input),
 		async logout(): Promise<void> {
-			try {
-				await post<void>('/auth/logout');
-			} finally {
-				setSession(null);
-			}
+			await post<void>('/auth/logout');
+			setSession(null);
 		},
 		getUser: (): User | null => session?.user ?? null,
 		/** Called with the user after every sign-in, refresh and profile update, and with null on sign-out. */

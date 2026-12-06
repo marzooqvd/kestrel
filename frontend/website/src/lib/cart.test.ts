@@ -9,6 +9,7 @@ const product = (id: string, priceCents: number, stock: number): ProductSummary 
 	priceCents,
 	currency: 'usd',
 	stock,
+	lowStock: false,
 	imageUrl: null,
 	category: { id: 'c1', name: 'Kitchen', slug: 'kitchen' },
 	subcategory: null

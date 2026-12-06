@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { OrderSummary } from '@shop/api';
+	import { STORE_CURRENCY, type OrderSummary } from '@shop/api';
 	import { Alert, Badge, Button, Card, EmptyState, ProductImage, Skeleton, StatCard, Table, formatMoney, stockStatus } from '@shop/ui';
 	import Banknote from '@lucide/svelte/icons/banknote';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -40,7 +40,7 @@
 {:else}
 	{@const s = stats.data}
 	<div class="stats">
-		<StatCard label="Revenue" value={formatMoney(s.revenueCents, 'usd')} icon={Banknote} hint="Paid orders minus refunds" />
+		<StatCard label="Revenue" value={formatMoney(s.revenueCents, STORE_CURRENCY)} icon={Banknote} hint="Paid orders minus refunds" />
 		<StatCard label="Orders" value={count.format(s.ordersCount)} icon={Receipt} hint="All statuses" />
 		<StatCard label="Paid orders" value={count.format(s.paidOrdersCount)} icon={CircleCheck} hint="Payment received" />
 		<StatCard label="Customers" value={count.format(s.customersCount)} icon={Users} hint="Registered accounts" />
@@ -75,7 +75,7 @@
 			{#if s.lowStock.length}
 				<ul class="stock" role="list">
 					{#each s.lowStock as product (product.id)}
-						{@const stock = stockStatus(product.stock)}
+						{@const stock = stockStatus(product)}
 						<li>
 							<ProductImage src={product.imageUrl} alt="" ratio="1" class="thumb" />
 							<a class="row-link name" href="/products/{product.id}">{product.name}</a>

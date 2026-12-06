@@ -1,15 +1,16 @@
 <script lang="ts">
+	import { STORE_CURRENCY } from '@shop/api';
 	import { formatMoney } from '@shop/ui';
 
-	type Props = { data: { date: string; revenueCents: number }[]; currency?: string };
-	let { data, currency = 'usd' }: Props = $props();
+	type Props = { data: { date: string; revenueCents: number }[] };
+	let { data }: Props = $props();
 
 	const height = 220;
 	const pad = { top: 12, right: 4, bottom: 26, left: 52 };
 	let width = $state(640);
 
 	const compact = $derived(
-		new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), notation: 'compact', maximumFractionDigits: 1 })
+		new Intl.NumberFormat('en-US', { style: 'currency', currency: STORE_CURRENCY.toUpperCase(), notation: 'compact', maximumFractionDigits: 1 })
 	);
 	const dayLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 	const dayLong = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -75,7 +76,7 @@
 			style:top="{y(activePoint.revenueCents)}px"
 		>
 			<span class="subtle">{dayLong.format(new Date(activePoint.date))}</span>
-			<strong class="num">{formatMoney(activePoint.revenueCents, currency)}</strong>
+			<strong class="num">{formatMoney(activePoint.revenueCents, STORE_CURRENCY)}</strong>
 		</div>
 	{/if}
 
@@ -86,7 +87,7 @@
 			<thead><tr><th scope="col">Day</th><th scope="col">Revenue</th></tr></thead>
 			<tbody>
 				{#each data as point (point.date)}
-					<tr><td>{dayLong.format(new Date(point.date))}</td><td>{formatMoney(point.revenueCents, currency)}</td></tr>
+					<tr><td>{dayLong.format(new Date(point.date))}</td><td>{formatMoney(point.revenueCents, STORE_CURRENCY)}</td></tr>
 				{/each}
 			</tbody>
 		</table>

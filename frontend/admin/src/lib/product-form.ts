@@ -1,4 +1,4 @@
-import type { AdminProduct, Layout, ProductInput } from '@shop/api';
+import { STORE_CURRENCY, type AdminProduct, type Layout, type ProductInput } from '@shop/api';
 import { amountText, parseAmount } from './money.ts';
 
 /** What the product form edits. Price and stock stay as typed text until saving. */
@@ -7,7 +7,6 @@ export type ProductDraft = {
 	slug: string;
 	description: string;
 	price: string;
-	currency: string;
 	stock: string;
 	categoryId: string;
 	images: string[];
@@ -16,14 +15,11 @@ export type ProductDraft = {
 	layoutOverride: Layout | null;
 };
 
-export const currencies = ['usd', 'eur', 'gbp', 'cad', 'aud'].map((c) => ({ value: c, label: c.toUpperCase() }));
-
 export const emptyDraft = (): ProductDraft => ({
 	name: '',
 	slug: '',
 	description: '',
 	price: '',
-	currency: 'usd',
 	stock: '0',
 	categoryId: '',
 	images: [],
@@ -37,8 +33,7 @@ export function draftFrom(p: AdminProduct): ProductDraft {
 		name: p.name,
 		slug: p.slug,
 		description: p.description,
-		price: amountText(p.priceCents, p.currency),
-		currency: p.currency,
+		price: amountText(p.priceCents, STORE_CURRENCY),
 		stock: String(p.stock),
 		categoryId: p.categoryId,
 		images: [...p.images],
@@ -54,7 +49,7 @@ export function draftFrom(p: AdminProduct): ProductDraft {
  */
 export function toInput(d: ProductDraft): { input: ProductInput } | { errors: Record<string, string> } {
 	const errors: Record<string, string> = {};
-	const priceCents = parseAmount(d.price, d.currency);
+	const priceCents = parseAmount(d.price, STORE_CURRENCY);
 	const stock = Number(d.stock);
 	if (!d.name.trim()) errors.name = 'Give the product a name.';
 	if (priceCents === null) errors.priceCents = 'Enter a price such as 68 or 68.50.';
@@ -70,7 +65,7 @@ export function toInput(d: ProductDraft): { input: ProductInput } | { errors: Re
 			slug: d.slug.trim() || undefined,
 			description: d.description,
 			priceCents: priceCents!,
-			currency: d.currency,
+			currency: STORE_CURRENCY,
 			stock,
 			categoryId: d.categoryId,
 			images: d.images,

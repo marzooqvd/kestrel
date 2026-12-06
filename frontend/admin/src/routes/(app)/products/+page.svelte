@@ -133,7 +133,7 @@
 			{:else if column.key === 'price'}
 				<span class="num">{formatMoney(product.priceCents, product.currency)}</span>
 			{:else if column.key === 'stock'}
-				{@const stock = stockStatus(product.stock)}
+				{@const stock = stockStatus(product)}
 				{#if product.stock > 5}
 					<span class="num">{product.stock}</span>
 				{:else}

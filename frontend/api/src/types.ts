@@ -51,6 +51,8 @@ export type CategoryInput = {
 	position: number;
 };
 
+export const STORE_CURRENCY = 'usd';
+
 export type ProductSummary = {
 	id: string;
 	slug: string;
@@ -58,6 +60,7 @@ export type ProductSummary = {
 	priceCents: number;
 	currency: string;
 	stock: number;
+	lowStock: boolean;
 	imageUrl: string | null;
 	category: CategoryRef;
 	subcategory: CategoryRef | null;
@@ -159,6 +162,8 @@ export type OrderDetail = OrderSummary & {
 	paidAt: string | null;
 	refunds: Refund[];
 	customer: { id: string; email: string; firstName: string; lastName: string };
+	refundableCents: number;
+	allowedTransitions: OrderStatus[];
 };
 export type AdminOrderQuery = PageQuery & { status?: OrderStatus; q?: string };
 export type CheckoutSession = { orderId: string; checkoutUrl: string };

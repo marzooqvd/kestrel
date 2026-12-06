@@ -7,7 +7,7 @@
 		if (product.stock <= 0) return { tone: 'danger', label: 'Sold out. Remove it to check out.', blocksCheckout: true };
 		if (quantity > product.stock)
 			return { tone: 'warning', label: `Only ${product.stock} left. Lower the quantity to check out.`, blocksCheckout: true };
-		const status = stockStatus(product.stock);
+		const status = stockStatus(product);
 		return status.tone === 'success' ? null : { ...status, blocksCheckout: false };
 	}
 </script>

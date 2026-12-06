@@ -5,20 +5,18 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { redirectFor } from '#lib/access.ts';
-	import { restoreSession, session } from '#lib/session.svelte.ts';
+	import { session } from '#lib/session.svelte.ts';
 
 	let { children } = $props();
 
-	restoreSession();
-
 	// One guard for every route: nothing renders until the session is known and the path is allowed.
-	const redirect = $derived(session.ready ? redirectFor(session.user, page.url) : null);
+	const redirect = $derived(redirectFor(session.user, page.url));
 	$effect(() => {
 		if (redirect) goto(redirect, { replace: true });
 	});
 </script>
 
-{#if session.ready && !redirect}
+{#if !redirect}
 	{@render children()}
 {:else}
 	<div class="boot"><Spinner size={24} label="Loading the admin" /></div>

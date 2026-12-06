@@ -44,6 +44,7 @@ export const products = rows.map(([name, priceCents, stock, image, category, sub
 	priceCents,
 	currency: 'usd',
 	stock,
+	lowStock: stock > 0 && stock <= 5,
 	imageUrl: img(image),
 	category,
 	subcategory,
@@ -126,9 +127,11 @@ const cartOf = (items) => ({
 const serverCart = cartOf([line(products[0], 1), line(products[1], 2)]);
 
 const address = { name: 'Ada Lovelace', line1: '12 St James’s Square', line2: null, city: 'London', state: null, postalCode: 'SW1Y 4JH', country: 'GB' };
+const refundableStatuses = ['PAID', 'SHIPPED', 'DELIVERED', 'PARTIALLY_REFUNDED'];
+const manualMoves = { PENDING_PAYMENT: ['CANCELLED'], PAID: ['SHIPPED'], SHIPPED: ['DELIVERED'] };
 const order = (number, status, days, items, extra = {}) => {
 	const subtotalCents = items.reduce((s, i) => s + i.unitPriceCents * i.quantity, 0);
-	return {
+	const o = {
 		id: `o-${number}`,
 		number,
 		status,
@@ -145,6 +148,11 @@ const order = (number, status, days, items, extra = {}) => {
 		refunds: [],
 		customer: { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName },
 		...extra
+	};
+	return {
+		...o,
+		refundableCents: refundableStatuses.includes(status) ? o.totalCents - o.refundedCents : 0,
+		allowedTransitions: manualMoves[status] ?? []
 	};
 };
 const item = (p, quantity) => ({ productId: p.id, productName: p.name, imageUrl: p.imageUrl, unitPriceCents: p.priceCents, quantity });
@@ -203,13 +211,13 @@ export function respond(method, path, query, { signedIn }) {
 			const p = products.find((x) => x.slug === slug);
 			return p ? detail(p) : problem(404, 'Not Found', 'Product not found');
 		}],
-		['POST', /^\/auth\/refresh$/, () => (signedIn ? auth : problem(401, 'Unauthorized', 'No session'))],
+		['POST', /^\/auth\/refresh$/, () => (signedIn ? auth : null)],
 		['POST', /^\/auth\/(login|register)$/, () => auth],
 		['POST', /^\/auth\/logout$/, () => null],
 		['GET', /^\/cart$/, () => serverCart],
 		['POST', /^\/cart\/merge$/, () => serverCart],
 		['GET', /^\/wishlist$/, () => [summary(products[4]), summary(products[7])]],
-		['GET', /^\/orders$/, () => page(orders.map(({ items, subtotalCents, refundedCents, shippingAddress, paidAt, refunds, customer, ...s }) => s), 0, 10, orders.length)],
+		['GET', /^\/orders$/, () => page(orders.map(({ items, subtotalCents, refundedCents, shippingAddress, paidAt, refunds, customer, refundableCents, allowedTransitions, ...s }) => s), 0, 10, orders.length)],
 		['GET', /^\/orders\/([^/]+)$/, (id) => orders.find((o) => o.id === id) ?? problem(404, 'Not Found', 'Order not found')],
 		['GET', /^\/me\/cards$/, () => [
 			{ id: 'pm-1', brand: 'visa', last4: '4242', expMonth: 4, expYear: 2029 },

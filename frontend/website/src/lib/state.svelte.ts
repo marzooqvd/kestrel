@@ -94,6 +94,11 @@ export async function checkout() {
 }
 
 export async function logout() {
-	await api.logout().catch(() => {});
+	try {
+		await api.logout();
+	} catch (error) {
+		toast.error('Could not sign out', errorMessage(error));
+		return;
+	}
 	await goto('/');
 }

@@ -171,9 +171,9 @@
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
 	}
-	/* The last row's border tucks under the panel's own edge. */
-	.tree > ul {
-		margin-bottom: -1px;
+	.tree > ul > li:last-child > .row:last-child,
+	.tree > ul > li:last-child li:last-child > .row {
+		border-bottom: none;
 	}
 	.row:hover:not(.head) {
 		background: var(--color-surface-muted);

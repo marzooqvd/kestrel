@@ -63,6 +63,7 @@ function product(name, priceCents, stock, sub, images, extra = {}) {
 		priceCents,
 		currency: 'usd',
 		stock,
+		lowStock: stock > 0 && stock <= 5,
 		imageUrl: images[0] ? img(images[0]) : null,
 		category: ref(parent),
 		subcategory: ref(sub),
@@ -147,6 +148,15 @@ function detail(summary, items, refunds = []) {
 		customer: { id: customer.id, email: customer.email, firstName: customer.firstName, lastName: customer.lastName }
 	};
 }
+const refundableStatuses = ['PAID', 'SHIPPED', 'DELIVERED', 'PARTIALLY_REFUNDED'];
+const manualMoves = { PENDING_PAYMENT: ['CANCELLED'], PAID: ['SHIPPED'], SHIPPED: ['DELIVERED'] };
+const withRules = (o) => ({
+	...o,
+	refundableCents: refundableStatuses.includes(o.status)
+		? o.totalCents - o.refundedCents - o.refunds.filter((r) => r.status === 'PENDING').reduce((s, r) => s + r.amountCents, 0)
+		: 0,
+	allowedTransitions: manualMoves[o.status] ?? []
+});
 const line = (p, quantity) => ({ productId: p.id, productName: p.name, imageUrl: p.imageUrl, unitPriceCents: p.priceCents, quantity });
 const details = Object.fromEntries(
 	orders.map((o, i) => {
@@ -196,7 +206,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 		const q = url.searchParams;
 		let m;
 
-		if (path === '/auth/refresh') return signedIn ? auth(signedIn) : json(problem(401, 'Unauthorized', 'No session', 2001), 401);
+		if (path === '/auth/refresh') return signedIn ? auth(signedIn) : route.fulfill({ status: 204 });
 		if (path === '/auth/login') {
 			const found = state.users.find((u) => u.email === body.email);
 			if (!found || passwords[found.email] !== body.password) return json(problem(401, 'Unauthorized', 'Bad credentials', 2002), 401);
@@ -243,6 +253,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 			if (method === 'PUT') {
 				const next = { ...state.products[index], ...body, updatedAt: new Date().toISOString() };
 				next.layout = body.layoutOverride ?? layout;
+				next.lowStock = next.stock > 0 && next.stock <= 5;
 				state.products[index] = next;
 				return json(next);
 			}
@@ -279,7 +290,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 			if (!order) return json(problem(404, 'Not Found', 'No such order', 6001), 404);
 			if (m[2] === '/status') {
 				order.status = body.status;
-				return json(order);
+				return json(withRules(order));
 			}
 			if (m[2] === '/refunds') {
 				const refund = { id: `r-${Date.now()}`, amountCents: body.amountCents, status: 'PENDING', reason: body.reason, createdAt: new Date().toISOString() };
@@ -297,7 +308,7 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 					order.status = order.refundedCents >= order.totalCents ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
 				}
 			}
-			return json(order);
+			return json(withRules(order));
 		}
 		if (path === '/admin/users' && method === 'GET') {
 			const term = (q.get('q') ?? '').toLowerCase();

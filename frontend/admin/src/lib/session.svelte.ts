@@ -1,9 +1,9 @@
+import { error } from '@sveltejs/kit';
 import type { User } from '@shop/api';
 import { api } from './api';
 import { isStaff } from './access';
 
-/** The signed-in staff member. `ready` turns true once the page-load restore has settled. */
-export const session = $state<{ user: User | null; ready: boolean }>({ user: null, ready: false });
+export const session = $state<{ user: User | null }>({ user: null });
 
 // A failed refresh mid-session reports null here, and the root layout's guard sends the user to login.
 api.onAuthChange((user) => {
@@ -15,9 +15,7 @@ export async function restoreSession() {
 		const user = await api.restoreSession();
 		if (user && !isStaff(user.role)) await api.logout();
 	} catch {
-		// API unreachable: treat as signed out, the login form reports errors from here on.
-	} finally {
-		session.ready = true;
+		error(503, 'We can’t reach the store right now. Check your connection and try again.');
 	}
 }
 
