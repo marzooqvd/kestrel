@@ -1,0 +1,17 @@
+app:
+  website-url: http://localhost:5173
+  jwt:
+    access-token-secret: test-access-secret-0123456789-0123456789
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d
+  stripe:
+    secret-key: sk_test_fake
+    publishable-key: pk_test_fake
+    webhook-secret: whsec_dGVzdF93ZWJob29rX3NlY3JldA
+  s3:
+    endpoint: http://localhost:4566
+    bucket: shop-media
+    public-base-url: http://localhost:4566/shop-media/public
+    region: us-east-1
+    access-key-id: test
+    secret-access-key: test
