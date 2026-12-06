@@ -7,6 +7,8 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.shop.auth.RefreshTokenRepository;
@@ -48,7 +50,9 @@ public class DataRequestProcessor {
     }
 
     @Async
-    public void process(UUID requestId) {
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void process(DataRequestCreated created) {
+        UUID requestId = created.requestId();
         DataRequest request = tx.execute(s -> {
             DataRequest r = requests.findById(requestId).orElseThrow();
             r.start();

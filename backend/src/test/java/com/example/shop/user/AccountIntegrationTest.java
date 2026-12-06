@@ -22,13 +22,17 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.shop.IntegrationTest;
 import com.example.shop.catalog.Product;
 import com.example.shop.payment.PaymentGateway.SavedCard;
+import com.example.shop.privacy.DataRequest;
+import com.example.shop.privacy.DataRequestService;
 import com.jayway.jsonpath.JsonPath;
 
 import software.amazon.awssdk.core.exception.SdkClientException;
@@ -38,6 +42,12 @@ import jakarta.servlet.http.Cookie;
 class AccountIntegrationTest extends IntegrationTest {
     private static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
     private static final HttpClient HTTP = HttpClient.newHttpClient();
+
+    @Autowired
+    private DataRequestService dataRequests;
+
+    @Autowired
+    private TransactionTemplate tx;
 
     private Login customer;
 
@@ -155,6 +165,21 @@ class AccountIntegrationTest extends IntegrationTest {
         mvc.perform(customer.auth(delete("/me/cards/{id}", "pm_someone_else"))).andExpect(status().isNotFound());
         mvc.perform(customer.auth(delete("/me/cards/{id}", "pm_visa"))).andExpect(status().isNoContent());
         mvc.perform(customer.auth(get("/me/cards"))).andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void aRequestCreatedInsideALongerTransactionIsProcessedOnceItCommits() throws Exception {
+        String requestId = tx.execute(status -> {
+            String id = dataRequests.create(customer.userId(), DataRequest.Type.EXPORT).id().toString();
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return id;
+        });
+
+        awaitCompleted(customer, requestId);
     }
 
     @Test
