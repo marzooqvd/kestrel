@@ -2,7 +2,6 @@ package com.example.shop.user;
 
 import java.time.Instant;
 
-import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
 import com.example.shop.common.converter.EmailConverter;
@@ -22,7 +21,6 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "users")
-@SQLDelete(sql = "UPDATE users SET deleted_at = now() WHERE id = ?")
 @SQLRestriction("deleted_at IS NULL")
 @Getter
 @Setter
@@ -61,5 +59,15 @@ public class User extends BaseEntity {
         user.passwordHash = passwordHash;
         user.role = role;
         return user;
+    }
+
+    public void anonymize() {
+        firstName = "Deleted";
+        lastName = "User";
+        email = "deleted-" + getId() + "@deleted.invalid";
+        avatarKey = null;
+        passwordHash = null;
+        active = false;
+        markDeleted();
     }
 }

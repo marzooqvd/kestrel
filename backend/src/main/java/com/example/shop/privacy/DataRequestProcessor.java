@@ -75,36 +75,29 @@ public class DataRequestProcessor {
         Export export = tx.execute(s -> new Export(Instant.now(),
                 UserResponse.of(users.findById(userId).orElseThrow(), props.s3()),
                 orderService.allDetails(userId), wishlistService.list(userId), cartService.get(userId)));
-        String key = "exports/" + userId + "/" + request.getId() + ".json";
+        String key = exportFolder(userId) + request.getId() + ".json";
         storage.put(key, jsonMapper.writeValueAsBytes(export), "application/json");
         return key;
     }
 
-    /** Orders stay for accounting, still pointing at the now anonymized user, but lose their shipping addresses. */
     private void erase(UUID userId) {
-        String customerId = users.findById(userId).orElseThrow().getStripeCustomerId();
+        User user = users.findById(userId).orElseThrow();
+        String customerId = user.getStripeCustomerId();
         if (customerId != null) {
             gateway.listCards(customerId).forEach(card -> gateway.detachCard(customerId, card.id()));
         }
-        String avatarKey = tx.execute(s -> {
-            User user = users.findById(userId).orElseThrow();
-            String key = user.getAvatarKey();
-            user.setFirstName("Deleted");
-            user.setLastName("User");
-            user.setEmail("deleted-" + userId + "@deleted.invalid");
-            user.setAvatarKey(null);
-            user.setPasswordHash(null);
-            user.setActive(false);
-            // Flush before the soft delete: Hibernate drops pending updates of an entity it is told to remove.
-            users.saveAndFlush(user);
-            users.delete(user);
+        if (user.getAvatarKey() != null) {
+            storage.delete(user.getAvatarKey());
+        }
+        storage.deleteAllUnder(exportFolder(userId));
+        tx.executeWithoutResult(s -> {
+            users.findById(userId).orElseThrow().anonymize();
             refreshTokens.revokeAllForUser(userId, Instant.now());
             jdbc.sql("UPDATE orders SET shipping_address = NULL, updated_at = now() WHERE user_id = ?").param(userId).update();
-            return key;
         });
-        storage.deleteQuietly(avatarKey);
-        requests.findByUserIdOrderByCreatedAtDesc(userId).stream()
-                .filter(r -> r.getType() == DataRequest.Type.EXPORT && r.getResultKey() != null)
-                .forEach(r -> storage.deleteQuietly(r.getResultKey()));
+    }
+
+    private static String exportFolder(UUID userId) {
+        return "exports/" + userId + "/";
     }
 }

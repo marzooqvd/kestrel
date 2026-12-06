@@ -30,4 +30,8 @@ public abstract class BaseEntity {
     private Instant updatedAt;
 
     private Instant deletedAt;
+
+    protected void markDeleted() {
+        deletedAt = Instant.now();
+    }
 }

@@ -76,13 +76,13 @@ class UserRepositoryTest {
     }
 
     @Test
-    @DisplayName("delete() soft-deletes: hidden from queries, row still in the table")
-    void deleteIsSoft() {
+    @DisplayName("anonymize() soft-deletes: hidden from queries, row still in the table")
+    void anonymizeIsASoftDelete() {
         User saved = userRepository.saveAndFlush(newUser("ali@example.com"));
 
-        userRepository.delete(saved);
-        userRepository.flush(); // run the @SQLDelete UPDATE now
-        entityManager.clear(); // forget cached entities so the next read really hits the DB
+        saved.anonymize();
+        userRepository.flush();
+        entityManager.clear();
 
         // 1. Through the repository the user is gone (@SQLRestriction adds "deleted_at
         // IS NULL").
