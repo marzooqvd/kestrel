@@ -37,7 +37,7 @@ class AuthIntegrationTest extends IntegrationTest {
                 .andReturn();
 
         String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
-        assertThat(setCookie).contains("refresh_token=", "HttpOnly", "SameSite=Strict", "Path=/api/auth");
+        assertThat(setCookie).contains("refresh_token=", "HttpOnly", "Secure", "SameSite=Strict", "Path=/api/auth");
 
         Login login = toLogin(result, email);
         mvc.perform(login.auth(get("/admin/stats"))).andExpect(status().isForbidden());
