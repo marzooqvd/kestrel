@@ -12,21 +12,21 @@ The backend, the website and the admin panel all build against this file. Change
 | Postgres | 5433 | docker compose |
 | LocalStack S3 | 4567 | bucket `shop-media`; `public/*` is world-readable, `exports/*` is private (presigned URLs) |
 
-Money is always integer minor units (`priceCents`, `totalCents`) plus a lowercase ISO currency (`usd`). IDs are UUID strings. Timestamps are ISO-8601 instants.
+Money is always integer minor units (`priceCents`, `totalCents`) plus a lowercase ISO currency. The store sells in one currency, `usd` (`app.store-currency`), and every product and order uses it. IDs are UUID strings. Timestamps are ISO-8601 instants.
 
 ## Auth
 
 The access token is a short-lived HS256 JWT (`sub` = user id, `role` claim, 15 min). The client keeps it in memory and sends `Authorization: Bearer <token>`.
 
-The refresh token is an opaque random string in an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie named `refresh_token` (7 days). It's stored server-side as a SHA-256 hash. Every refresh rotates it. Presenting an already-rotated token revokes the whole family (one login), which logs that session out everywhere.
+The refresh token is an opaque random string in an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie named `refresh_token` (7 days, `Secure`; browsers accept `Secure` cookies on `http://localhost`). It's stored server-side as a SHA-256 hash. Every refresh rotates it. Presenting an already-rotated token revokes the whole family (one login), which logs that session out everywhere.
 
-On a 401 the clients call `POST /auth/refresh` once, retry the original request, and send the user to login if the refresh fails. On page load, a client restores the session by calling refresh.
+On a 401 the clients call `POST /auth/refresh` once, retry the original request, and send the user to login if the refresh answers 401. Any other failure (network, 5xx) keeps the session and surfaces as an error. Tabs of one browser take a Web Lock around refresh so they never replay the same token. On page load, a client restores the session by calling refresh.
 
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
 | POST | `/auth/register` | `{firstName, lastName, email, password}` (password ≥ 8) | 201 `AuthResponse` + cookie |
 | POST | `/auth/login` | `{email, password}` | 200 `AuthResponse` + cookie |
-| POST | `/auth/refresh` | cookie | 200 `AuthResponse` + rotated cookie |
+| POST | `/auth/refresh` | cookie | 200 `AuthResponse` + rotated cookie; 204 with no body when the request carries no refresh cookie (a guest); 401 when the cookie is expired, revoked or reused |
 | POST | `/auth/logout` | cookie | 204, revokes the family, clears the cookie |
 
 ```ts
@@ -56,6 +56,7 @@ type Category = CategoryRef & { description: string | null; imageUrl: string | n
 
 type ProductSummary = {
   id: string; slug: string; name: string; priceCents: number; currency: string; stock: number;
+  lowStock: boolean;                  // 0 < stock ≤ 5, the same threshold the admin low-stock list uses
   imageUrl: string | null;            // first image
   category: CategoryRef;              // always the top-level category
   subcategory: CategoryRef | null;    // set when the product sits in a subcategory
@@ -86,6 +87,8 @@ type OrderDetail = OrderSummary & {
   items: { productId: string | null; productName: string; imageUrl: string | null; unitPriceCents: number; quantity: number }[];
   subtotalCents: number; refundedCents: number; shippingAddress: Address | null; paidAt: string | null;
   refunds: Refund[]; customer: { id: string; email: string; firstName: string; lastName: string };
+  refundableCents: number;            // total − settled refunds − pending refunds, 0 when the status allows no refund
+  allowedTransitions: OrderStatus[];  // the statuses staff may move this order to by hand
 };
 
 type Card = { id: string; brand: string; last4: string; expMonth: number; expYear: number };
@@ -121,18 +124,18 @@ type DataRequest = { id: string; type: 'EXPORT' | 'DELETE'; status: 'PENDING' | 
 | PUT | `/cart/items/{productId}` | `{quantity}` (0 removes; capped at stock, 409 code 5001 when over stock) | `Cart` |
 | DELETE | `/cart/items/{productId}` | | `Cart` |
 | POST | `/cart/merge` | `{items: {productId, quantity}[]}` | `Cart`. The website sends its guest (localStorage) cart right after login. Quantities add up, capped at stock. |
-| POST | `/checkout` | | `{orderId, checkoutUrl}`. Creates a `PENDING_PAYMENT` order from the cart (409 when empty or out of stock) and a Stripe Checkout Session (mode payment, the user's Stripe customer so saved cards show, shipping address collection, `metadata.orderId`). `success_url` = `WEBSITE_URL/checkout/success?order={orderId}`, `cancel_url` = `WEBSITE_URL/cart`. |
+| POST | `/checkout` | | `{orderId, checkoutUrl}`. Creates a `PENDING_PAYMENT` order from the cart and reserves its stock in the same transaction (409 when empty or out of stock), then a Stripe Checkout Session (mode payment, cards only, Adaptive Pricing off, expires after 30 minutes, the user's Stripe customer so saved cards show, shipping address collection, `metadata.orderId`). Cancelling or expiring the order releases the reserved stock. `success_url` = `WEBSITE_URL/checkout/success?order={orderId}`, `cancel_url` = `WEBSITE_URL/cart`. |
 | GET | `/orders` | `page`, `size` | `Page<OrderSummary>` (own orders) |
 | GET | `/orders/{id}` | | `OrderDetail` (404 when it isn't the user's) |
 
 ## Stripe webhook
 
-`POST /webhooks/stripe` is public and verifies the `Stripe-Signature` header with `STRIPE_WEBHOOK_SECRET`. It inserts the event id into `stripe_events` first and returns 200 without acting when the id was already there. Handled events:
+`POST /webhooks/stripe` is public and verifies the `Stripe-Signature` header with `STRIPE_WEBHOOK_SECRET`, which the API requires at startup. Events arrive in the API version stripe-java is pinned to (`stripe listen --latest` in development). It inserts the event id into `stripe_events` first and returns 200 without acting when the id was already there. Handled events:
 
 | Event | Effect |
 | --- | --- |
-| `checkout.session.completed` (payment_status `paid`) | Order → `PAID`; set `paid_at`, payment intent id, shipping address; decrement stock; clear the user's cart |
-| `checkout.session.expired` | `PENDING_PAYMENT` order → `CANCELLED` |
+| `checkout.session.completed` (payment_status `paid`) | Order → `PAID`; set `paid_at`, payment intent id, shipping address from `collected_information.shipping_details`; clear the user's cart. A payment for an order that is no longer payable is refunded in full automatically. |
+| `checkout.session.expired` | `PENDING_PAYMENT` order → `CANCELLED`, reserved stock released |
 | `charge.refunded` / `refund.updated` | Match refunds by `stripe_refund_id`: `SUCCEEDED` adds to `refunded_cents`, and the order becomes `REFUNDED` when fully refunded, otherwise `PARTIALLY_REFUNDED`. `FAILED` marks the refund failed. |
 
 Every transition is guarded by the current status, so replays and out-of-order delivery converge.
@@ -144,7 +147,7 @@ Every transition is guarded by the current status, so replays and out-of-order d
 | GET | `/admin/stats` | `{revenueCents, ordersCount, paidOrdersCount, customersCount, revenueByDay: {date, revenueCents}[] /* last 30 days */, recentOrders: OrderSummary[] /* 8 */, lowStock: ProductSummary[] /* stock ≤ 5 */}`. Revenue counts paid orders minus refunds. |
 | GET | `/admin/products` | `q`, `category` (id), `active`, `page`, `size`, `sort` (as public) → `Page<AdminProduct>` |
 | GET | `/admin/products/{id}` | `AdminProduct` |
-| POST | `/admin/products` | `ProductInput` → 201 `AdminProduct` |
+| POST | `/admin/products` | `ProductInput` → 201 `AdminProduct`. A currency other than the store currency is 400 code 4006. |
 | PUT | `/admin/products/{id}` | `ProductInput` → `AdminProduct` |
 | DELETE | `/admin/products/{id}` | 204, soft delete |
 | POST | `/admin/uploads` | multipart `file` (image, ≤ 5 MB) → `{url}` under `public/products/` |
@@ -157,7 +160,7 @@ Every transition is guarded by the current status, so replays and out-of-order d
 | GET | `/admin/orders` | `status`, `q` (order number or customer email), `page`, `size` → `Page<OrderSummary>` |
 | GET | `/admin/orders/{id}` | `OrderDetail` |
 | PATCH | `/admin/orders/{id}/status` | `{status}`. Allowed transitions are PAID → SHIPPED → DELIVERED, plus PENDING_PAYMENT → CANCELLED. Anything else is 409 code 6002. → `OrderDetail` |
-| POST | `/admin/orders/{id}/refunds` | `{amountCents, reason}` → 201 `Refund` (`PENDING`). Only PAID, SHIPPED, DELIVERED or PARTIALLY_REFUNDED orders qualify, and the amount must be ≤ total − refunded − pending refunds (409 code 6003). The webhook settles it. |
+| POST | `/admin/orders/{id}/refunds` | `{amountCents, reason}` → 201 `Refund` (`PENDING`). Only PAID, SHIPPED, DELIVERED or PARTIALLY_REFUNDED orders qualify, and the amount must be ≤ `refundableCents` (409 code 6003). The webhook settles it. When Stripe rejects the refund it is `FAILED` and the call answers 502 code 6004. When the outcome is unknown (timeout, network) it stays `PENDING` and the API retries it with the same idempotency key until Stripe answers. |
 | GET | `/admin/users` | `q`, `role`, `page`, `size` → `Page<User>` (ADMIN) |
 | POST | `/admin/users` | `{firstName, lastName, email, password, role}` → 201 `User` (ADMIN) |
 | PATCH | `/admin/users/{id}` | `{role?, active?}` → `User` (ADMIN; an admin can't demote or deactivate themselves) |
