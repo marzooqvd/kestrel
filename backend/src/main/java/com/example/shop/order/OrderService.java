@@ -1,6 +1,7 @@
 package com.example.shop.order;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +16,7 @@ import com.example.shop.common.exception.ErrorCode;
 import com.example.shop.common.web.PageResponse;
 import com.example.shop.order.OrderDtos.OrderDetail;
 import com.example.shop.order.OrderDtos.OrderSummary;
+import com.example.shop.payment.PaymentGateway;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +32,7 @@ public class OrderService {
     private final RefundRepository refunds;
     private final CartService cartService;
     private final StockReservations reservations;
+    private final PaymentGateway gateway;
 
     @Transactional(readOnly = true)
     public PageResponse<OrderSummary> list(UUID userId, Integer page, Integer size) {
@@ -56,10 +59,12 @@ public class OrderService {
             return;
         }
         if (!order.markPaid(paymentIntentId, shipping)) {
-            if (order.getStatus() == OrderStatus.CANCELLED) {
-                log.warn("Order {} was paid after it was cancelled; refund payment {} by hand", order.getNumber(), paymentIntentId);
+            if (Objects.equals(order.getStripePaymentIntentId(), paymentIntentId)) {
+                log.info("Order {} is already {}, ignoring payment of session {}", order.getNumber(), order.getStatus(), sessionId);
+            } else {
+                gateway.refundInFull(paymentIntentId);
+                log.warn("Order {} is {}, so payment {} was refunded in full", order.getNumber(), order.getStatus(), paymentIntentId);
             }
-            log.info("Order {} is already {}, ignoring payment of session {}", order.getNumber(), order.getStatus(), sessionId);
             return;
         }
         cartService.clear(order.getCustomer().getId());

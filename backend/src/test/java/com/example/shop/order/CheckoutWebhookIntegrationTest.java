@@ -135,6 +135,27 @@ class CheckoutWebhookIntegrationTest extends IntegrationTest {
                 .andExpect(status().isOk());
         assertThat(stock(kettle)).isEqualTo(3);
         mvc.perform(customer.auth(get("/orders/{id}", orderId))).andExpect(jsonPath("$.status").value("PAID"));
+        assertThat(stripe.refundedInFull).doesNotContain("pi_" + orderId.toString().replace("-", ""));
+    }
+
+    @Test
+    void aPaymentForACancelledOrderIsRefundedInFull() throws Exception {
+        Product kettle = newProduct(2_000, 5);
+        addToCart(customer, kettle, 1);
+        UUID orderId = checkout(customer);
+        String sessionId = "cs_test_" + UUID.randomUUID();
+        stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.expired", sessionObject(sessionId, orderId, "unpaid"))
+                .andExpect(status().isOk());
+
+        String paid = "evt_" + UUID.randomUUID();
+        stripeEvent(paid, "checkout.session.completed", sessionObject(sessionId, orderId, "paid")).andExpect(status().isOk());
+        stripeEvent(paid, "checkout.session.completed", sessionObject(sessionId, orderId, "paid")).andExpect(status().isOk());
+
+        assertThat(stripe.refundedInFull).containsOnlyOnce("pi_" + orderId.toString().replace("-", ""));
+        mvc.perform(customer.auth(get("/orders/{id}", orderId)))
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.paidAt").doesNotExist());
+        assertThat(stock(kettle)).isEqualTo(5);
     }
 
     @Test

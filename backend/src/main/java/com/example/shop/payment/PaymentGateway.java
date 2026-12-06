@@ -44,4 +44,6 @@ public interface PaymentGateway {
     String createRefund(String paymentIntentId, long amountCents, UUID refundId);
 
     List<RefundState> listRefunds(String chargeId);
+
+    void refundInFull(String paymentIntentId);
 }

@@ -18,6 +18,7 @@ public class FakePaymentGateway implements PaymentGateway {
     public final List<CheckoutRequest> checkouts = new CopyOnWriteArrayList<>();
     public final List<String> expiredSessions = new CopyOnWriteArrayList<>();
     public final List<CreatedRefund> createdRefunds = new CopyOnWriteArrayList<>();
+    public final List<String> refundedInFull = new CopyOnWriteArrayList<>();
     public final Map<String, List<RefundState>> refundsByCharge = new ConcurrentHashMap<>();
     public final Map<String, List<SavedCard>> cardsByCustomer = new ConcurrentHashMap<>();
     public volatile boolean failCheckout;
@@ -79,6 +80,11 @@ public class FakePaymentGateway implements PaymentGateway {
         String id = "re_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         createdRefunds.add(new CreatedRefund(id, paymentIntentId, amountCents, refundId));
         return id;
+    }
+
+    @Override
+    public void refundInFull(String paymentIntentId) {
+        refundedInFull.add(paymentIntentId);
     }
 
     @Override

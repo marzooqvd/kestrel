@@ -165,6 +165,13 @@ public class StripePaymentGateway implements PaymentGateway {
     }
 
     @Override
+    public void refundInFull(String paymentIntentId) {
+        RefundCreateParams params = RefundCreateParams.builder().setPaymentIntent(paymentIntentId).build();
+        call("refund payment in full",
+                () -> stripe.v1().refunds().create(params, idempotent("refund-in-full-" + paymentIntentId)));
+    }
+
+    @Override
     public List<RefundState> listRefunds(String chargeId) {
         RefundListParams params = RefundListParams.builder().setCharge(chargeId).setLimit(100L).build();
         return call("list refunds", () -> stripe.v1().refunds().list(params).getData()).stream()
