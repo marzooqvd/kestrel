@@ -1,0 +1,21 @@
+ts	phase	decision	why	evidence	result
+2026-12-06T14:55:34Z	frame	exit condition is a scripted smoke run: register to refund settled by webhook, plus both apps building and rendering	a checkable predicate keeps an unattended run honest	docs/contract.md	open
+2026-12-06T14:55:34Z	infra	installed brew openjdk@25 instead of the temurin cask	the cask's pkg installer needs sudo and the user is away	/opt/homebrew/opt/openjdk@25	java 25 compiles backend
+2026-12-06T14:55:34Z	infra	mapped postgres to 5433 and localstack to 4567	other projects' containers already hold 5432 and 4566; left them running	docker-compose.yml	both healthy, bucket created
+2026-12-06T14:55:34Z	schema	one migration instead of replaying the demo's four	fresh database; the demo flip-flopped citext to varchar		dry run in rolled-back transaction ok
+2026-12-06T14:56:04Z	schema	supersedes previous row: evidence for the one-migration choice is commit e2c1406	previous row lost its evidence cell to a quoting slip	e2c1406	dry run ok
+2026-12-06T14:56:04Z	plan	parallel workstreams: backend agent owns backend/, frontend-foundation agent owns frontend/ (ui kit, api client, layout renderer); website and admin agents start after the foundation lands	disjoint directories mean no shared writes; apps need the kit first	docs/contract.md	open
+2026-12-06T14:56:05Z	plan	admin app proxies /admin-api with cookie path rewrite	website and admin both run on localhost, and cookies ignore ports, so one login would overwrite the other	docs/contract.md	open
+2026-12-06T15:25:20Z	frontend	merged @shop/ui and @shop/api after viewing the product-layout screenshot	pnpm -r check/build/test green per agent; screenshot looked polished	merge 2af4036	merged
+2026-12-06T15:44:41Z	backend	merged backend (94 tests) and ran the smoke against live API + stripe listen	prove the payment flow against real Stripe, not fakes	ab8d180	SMOKE PASSED twice
+2026-12-06T15:44:41Z	e2e	smoke uses installed Chrome, iframe selectors and a retried pay click	headless shell never left Stripe's skeleton; first click is sometimes swallowed	e2e/smoke.mjs	green
+2026-12-06T15:47:45Z	backend	admin cancel now expires the Stripe session first and treats a webhook-cancelled order as done	payment racing a cancel could land on a cancelled order; live run then showed our own expiry webhook racing the cancel	294ef9c	95 tests green; live cancel 200 and Stripe session expired
+2026-12-06T16:01:39Z	admin	merged admin dashboard after viewing layout-editor and overview screenshots; regenerated lockfile	agent bar met; lockfile is the one shared file between app agents	733882f	check 0 errors, build ok, 33 tests green
+2026-12-06T16:11:31Z	website	merged storefront; check/build/test across workspace	agent bar met; Select.svelte auto-merge inspected	fbdfdc2	0 errors, 52 tests
+2026-12-06T16:11:31Z	e2e	added ui.mjs: admin layout change rendered on storefront, UI checkout, dashboard refund; shared stripe.mjs	exit condition needs both apps against the live API	a96e304	UI E2E PASSED; SMOKE PASSED after refactor
+2026-12-06T16:11:31Z	skip	skipped /deslop and control-ui from cursor-team-kit	plugin not installed in this Claude Code session	'-	skipped
+2026-12-06T16:16:59Z	backend	supersedes 15:44:41 row: the backend merge is d141e3c, not the cited e2e commit	reviewer found the wrong pointer	d141e3c	corrected
+2026-12-06T16:16:59Z	review	test counts are surefire totals: 96 includes 52 parameterized ErrorCode checks; about 44 behavior tests	reviewer flagged 95 as overstating coverage	backend/src/test	corrected
+2026-12-06T16:17:00Z	review	fixed reviewer flags: refund success after local failure, erase shipping data and exports, seeder off under prod, README test commands and demo limits	money and privacy bugs a user would hit	cbf62ef	96 tests green; SMOKE and UI E2E PASSED
+2026-12-06T16:17:00Z	review	left as documented demo limits: no stock reservation, no Secure cookie, admin needs a proxy in prod, two-tab refresh revokes the login	not bugs for a localhost demo; listed in README	README.md	open
+2026-12-06T16:17:00Z	cleanup	removed merged agent worktrees and branches; committed decisions.tsv	reviewer flagged leftovers and an uncommitted trail	git worktree list	done

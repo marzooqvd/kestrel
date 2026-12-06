@@ -8,6 +8,5 @@ build/
 dist/
 .idea/
 .vscode/
-decisions.tsv
 .audit/
 .claude/worktrees/
