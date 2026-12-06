@@ -9,7 +9,6 @@
 	import { orderSettled, pollUntil } from '#lib/poll.ts';
 	import { cart } from '#lib/state.svelte.ts';
 
-	/** confirming: waiting on the Stripe webhook. slow: gave up waiting, the order is still pending. */
 	type View =
 		| { kind: 'confirming' }
 		| { kind: 'paid' | 'cancelled' | 'slow'; order: OrderDetail }
@@ -28,7 +27,6 @@
 				if (controller.signal.aborted) return;
 				const kind = order.status === 'PENDING_PAYMENT' ? 'slow' : order.status === 'CANCELLED' ? 'cancelled' : 'paid';
 				view = { kind, order };
-				// The webhook emptied the server cart.
 				if (kind === 'paid') cart.refresh().catch(() => {});
 			})
 			.catch((error) => (view = { kind: 'error', message: errorMessage(error) }));

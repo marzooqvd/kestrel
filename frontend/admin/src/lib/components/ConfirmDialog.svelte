@@ -9,7 +9,6 @@
 		confirmLabel: string;
 		danger?: boolean;
 		busy?: boolean;
-		/** Shown inside the dialog, such as the API's reason for refusing. */
 		error?: string | null;
 		onconfirm: () => void;
 		children?: Snippet;

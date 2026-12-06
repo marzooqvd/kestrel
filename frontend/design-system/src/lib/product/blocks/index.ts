@@ -10,7 +10,6 @@ import RichTextBlock from './RichTextBlock.svelte';
 import SpecsBlock from './SpecsBlock.svelte';
 import TrustBadgesBlock from './TrustBadgesBlock.svelte';
 
-/** One component per block type. The mapped type makes a missing or mistyped entry a compile error. */
 export const blockComponents: { [T in BlockType]: Component<BlockComponentProps<T>> } = {
 	gallery: GalleryBlock,
 	buyBox: BuyBoxBlock,

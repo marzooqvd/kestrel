@@ -1,5 +1,3 @@
-// Starts the showcase dev server, loads it in headless Chromium and writes screenshots/*.png.
-// Run with `pnpm screenshots` from frontend/design-system.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -24,7 +22,6 @@ try {
 		page.on('pageerror', (error) => problems.push(`${name}: ${error.message}`));
 		page.on('console', (msg) => msg.type() === 'error' && problems.push(`${name}: ${msg.text()}`));
 		await page.goto(url, { waitUntil: 'networkidle' });
-		// A full-page capture never scrolls, so lazy images below the fold would stay blank.
 		await page.evaluate(async () => {
 			const images = [...document.images];
 			for (const img of images) img.loading = 'eager';
@@ -35,7 +32,6 @@ try {
 		if (overflow > 0) problems.push(`${name}: page is ${overflow}px wider than the viewport`);
 
 		await page.screenshot({ path: `${outDir}${name}-full.png`, fullPage: true });
-		// Sticky elements would otherwise float over, or drift within, the element capture.
 		const unstick = await page.addStyleTag({ content: '.topbar, .buybox { position: static !important; }' });
 		await page.locator('#product-page').screenshot({ path: `${outDir}${name}-product-layout.png` });
 		await unstick.evaluate((el) => el.remove());

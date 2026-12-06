@@ -9,7 +9,6 @@
 
 	let { children } = $props();
 
-	// One guard for every route: nothing renders until the session is known and the path is allowed.
 	const redirect = $derived(redirectFor(session.user, page.url));
 	$effect(() => {
 		if (redirect) goto(redirect, { replace: true });

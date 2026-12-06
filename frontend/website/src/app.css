@@ -1,4 +1,3 @@
-/* Page-level rules the storefront shares. Components keep their own styles; everything reads the @shop/ui tokens. */
 
 body {
 	display: flex;
@@ -45,7 +44,6 @@ main {
 	}
 }
 
-/* Vertical rhythm for a page's main column. */
 .page {
 	padding-block: var(--space-8) 0;
 }

@@ -7,7 +7,6 @@
 		value?: string | number | null;
 		size?: 'sm' | 'md' | 'lg';
 		invalid?: boolean;
-		/** Content before the text, such as a search icon or a currency sign. */
 		leading?: Snippet;
 		trailing?: Snippet;
 		ref?: HTMLInputElement;

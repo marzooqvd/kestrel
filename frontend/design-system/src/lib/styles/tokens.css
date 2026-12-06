@@ -1,9 +1,4 @@
-/*
- * Kestrel design tokens. Components read only the semantic tokens (--color-*, --text-*, ...),
- * never the palette, so a dark theme is a second block that remaps the semantic layer.
- */
 :root {
-	/* Palette: warm stone neutrals and one rust accent, after the kestrel's plumage. */
 	--stone-0: #ffffff;
 	--stone-25: #fcfbf9;
 	--stone-50: #f7f6f3;
@@ -30,7 +25,6 @@
 	--rust-800: #6e2a14;
 	--rust-900: #561f0f;
 
-	/* Surfaces and text */
 	--color-bg: var(--stone-25);
 	--color-surface: var(--stone-0);
 	--color-surface-muted: var(--stone-50);
@@ -51,7 +45,6 @@
 	--color-text-inverse-subtle: var(--stone-400);
 	--color-text-disabled: var(--stone-400);
 
-	/* Accent */
 	--color-accent: var(--rust-600);
 	--color-accent-hover: var(--rust-700);
 	--color-accent-active: var(--rust-800);
@@ -61,11 +54,9 @@
 	--color-accent-border: var(--rust-200);
 	--color-accent-text: var(--rust-700);
 
-	/* Neutral interactive fills (secondary and ghost controls) */
 	--color-fill-hover: rgb(54 51 47 / 0.06);
 	--color-fill-active: rgb(54 51 47 / 0.1);
 
-	/* Status: solid for icons and buttons, subtle for backgrounds, text for copy on subtle */
 	--color-success: #15803d;
 	--color-success-subtle: #eefbf2;
 	--color-success-border: #bfe6cc;
@@ -87,22 +78,21 @@
 
 	--color-focus: var(--rust-500);
 
-	/* Typography */
 	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-display: 'Fraunces Variable', ui-serif, Georgia, 'Times New Roman', serif;
 	--font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-	--text-2xs: 0.6875rem; /* 11 */
-	--text-xs: 0.75rem; /* 12 */
-	--text-sm: 0.875rem; /* 14, controls and tables */
-	--text-md: 0.9375rem; /* 15, body */
-	--text-lg: 1.0625rem; /* 17 */
-	--text-xl: 1.25rem; /* 20 */
-	--text-2xl: 1.5rem; /* 24 */
-	--text-3xl: 1.875rem; /* 30 */
-	--text-4xl: 2.375rem; /* 38 */
-	--text-5xl: 3rem; /* 48 */
-	--text-6xl: 3.75rem; /* 60 */
+	--text-2xs: 0.6875rem;
+	--text-xs: 0.75rem;
+	--text-sm: 0.875rem;
+	--text-md: 0.9375rem;
+	--text-lg: 1.0625rem;
+	--text-xl: 1.25rem;
+	--text-2xl: 1.5rem;
+	--text-3xl: 1.875rem;
+	--text-4xl: 2.375rem;
+	--text-5xl: 3rem;
+	--text-6xl: 3.75rem;
 
 	--leading-tight: 1.15;
 	--leading-snug: 1.3;
@@ -119,7 +109,6 @@
 	--tracking-normal: 0;
 	--tracking-wide: 0.06em;
 
-	/* Spacing, 4px grid */
 	--space-0: 0;
 	--space-px: 1px;
 	--space-0-5: 0.125rem;
@@ -138,7 +127,6 @@
 	--space-20: 5rem;
 	--space-24: 6rem;
 
-	/* Radius */
 	--radius-xs: 4px;
 	--radius-sm: 6px;
 	--radius-md: 8px;
@@ -147,14 +135,12 @@
 	--radius-2xl: 24px;
 	--radius-full: 9999px;
 
-	/* Shadows, tinted with the warm neutral instead of pure black */
 	--shadow-xs: 0 1px 2px rgb(35 33 30 / 0.06);
 	--shadow-sm: 0 1px 2px rgb(35 33 30 / 0.05), 0 1px 3px rgb(35 33 30 / 0.07);
 	--shadow-md: 0 2px 4px rgb(35 33 30 / 0.04), 0 6px 16px -2px rgb(35 33 30 / 0.09);
 	--shadow-lg: 0 4px 8px rgb(35 33 30 / 0.04), 0 16px 32px -8px rgb(35 33 30 / 0.14);
 	--shadow-xl: 0 8px 16px rgb(35 33 30 / 0.05), 0 32px 64px -16px rgb(35 33 30 / 0.22);
 
-	/* Motion */
 	--duration-instant: 80ms;
 	--duration-fast: 140ms;
 	--duration-base: 220ms;
@@ -163,7 +149,6 @@
 	--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 	--ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
-	/* Layers */
 	--z-base: 0;
 	--z-raised: 10;
 	--z-dropdown: 100;
@@ -172,16 +157,13 @@
 	--z-modal: 400;
 	--z-toast: 500;
 
-	/* Focus ring: a gap in the surface color, then the ring */
 	--focus-ring-width: 2px;
 	--focus-ring-offset: 2px;
 	--focus-ring: 0 0 0 var(--focus-ring-offset) var(--color-surface),
 		0 0 0 calc(var(--focus-ring-offset) + var(--focus-ring-width)) var(--color-focus);
-	/* Softer halo for text fields, where the border already turns accent */
 	--focus-ring-soft: 0 0 0 3px rgb(194 73 29 / 0.16);
 	--focus-ring-danger: 0 0 0 3px rgb(180 35 24 / 0.16);
 
-	/* Control sizing shared by buttons, inputs and selects */
 	--control-h-sm: 2rem;
 	--control-h-md: 2.5rem;
 	--control-h-lg: 3rem;

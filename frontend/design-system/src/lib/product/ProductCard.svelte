@@ -7,7 +7,6 @@
 
 	type Props = {
 		product: ProductSummary;
-		/** Without an href the card is static, for previews. */
 		href?: string;
 		loading?: 'lazy' | 'eager';
 		class?: string;

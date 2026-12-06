@@ -13,7 +13,7 @@
 	import RefundDialog from '#lib/components/RefundDialog.svelte';
 
 	const POLL_MS = 2000;
-	const MAX_POLLS = 45; // about 90 seconds, after which the webhook is probably not coming soon
+	const MAX_POLLS = 45;
 
 	let order = $state<OrderDetail>();
 	let loadError = $state<string | null>(null);
@@ -34,7 +34,6 @@
 	const money = (cents: number) => formatMoney(cents, order?.currency ?? STORE_CURRENCY);
 	const pending = $derived(order ? hasPendingRefund(order) : false);
 
-	// A pending refund settles when Stripe's webhook arrives, so re-read the order until none is pending.
 	$effect(() => {
 		if (!order || !pending || polls >= MAX_POLLS) return;
 		const before = order;

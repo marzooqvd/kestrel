@@ -7,9 +7,7 @@
 	type Props = {
 		tone?: Tone;
 		title?: string;
-		/** Shows a close button that calls this. */
 		onclose?: () => void;
-		/** Buttons or links under the message. */
 		actions?: Snippet;
 		class?: string;
 		children?: Snippet;

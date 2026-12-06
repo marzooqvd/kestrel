@@ -43,7 +43,6 @@ public class ProductService {
     private final LayoutService layoutService;
     private final AppProperties props;
 
-    /** null categoryIds means no category filter; an empty set matches nothing. */
     private record Filter(Set<UUID> categoryIds, String q, Long minPrice, Long maxPrice, Boolean inStock, Boolean active) {
     }
 
@@ -107,7 +106,6 @@ public class ProductService {
         products.delete(get(id));
     }
 
-    /** Maps products to summaries with one category lookup for the whole list. */
     public List<ProductSummary> summaries(List<Product> list) {
         Map<UUID, Category> index = categoryService.index();
         return list.stream().map(p -> summary(p, index)).toList();

@@ -10,16 +10,12 @@
 		layout: Layout;
 		product: ProductDetail | null;
 		related: ProductSummary[];
-		/** The block outlined in the preview. */
 		selectedId?: string | null;
-		/** Called with the block a person clicked in the preview. */
 		onselect?: (id: string) => void;
-		/** Extra controls in the preview header, such as a product picker. */
 		tools?: Snippet;
 	};
 	let { layout, product, related, selectedId = null, onselect, tools }: Props = $props();
 
-	// The preview renders at the storefront's width and is scaled down to fit, so it matches the real page.
 	const widths = { desktop: 1200, mobile: 390 } as const;
 	let device = $state<keyof typeof widths>('desktop');
 	let frameWidth = $state(800);
@@ -27,7 +23,6 @@
 	const scale = $derived(Math.min(1, (frameWidth - 32) / widths[device]));
 	const preview = $derived(product && { ...product, layout });
 
-	// The page itself is inert (no focus, no add-to-cart), so a click is matched to a block by position.
 	function pick(event: MouseEvent) {
 		for (const el of frame?.querySelectorAll<HTMLElement>('[data-block-id]') ?? []) {
 			const r = el.getBoundingClientRect();
@@ -49,7 +44,6 @@
 		}
 	});
 
-	/** Scrolls the frame, and only the frame, so a selected block below the fold comes into view. */
 	function reveal(container: HTMLElement, el: HTMLElement) {
 		const box = container.getBoundingClientRect();
 		const r = el.getBoundingClientRect();

@@ -114,7 +114,6 @@ class AdminOrderIntegrationTest extends IntegrationTest {
         assertThat(stripe.refundFor(first).paymentIntentId()).startsWith("pi_");
         assertThat(stripe.refundFor(first).amountCents()).isEqualTo(2_000);
 
-        // 5000 paid, 2000 pending: only 3000 is left to refund.
         refund(orderId, 3_001).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(6003));
 
         String firstStripeId = stripe.refundFor(first).stripeRefundId();

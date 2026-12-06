@@ -12,8 +12,6 @@
 
 	let { children } = $props();
 
-	// The root guard only renders this layout for a signed-in staff member. The user turns null for
-	// one tick on sign-out, before the guard swaps this layout for the login page.
 	const user = $derived(session.user);
 	const fullName = $derived(user ? `${user.firstName} ${user.lastName}` : '');
 	const nav = $derived(user ? sectionsFor(user.role) : []);

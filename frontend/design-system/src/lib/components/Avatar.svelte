@@ -1,7 +1,6 @@
 <script lang="ts">
 	type Props = {
 		src?: string | null;
-		/** Used for the alt text and the initials fallback. */
 		name: string;
 		size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 		class?: string;
@@ -9,7 +8,6 @@
 
 	let { src, name, size = 'md', class: className }: Props = $props();
 
-	// Remember which src failed, so a new src gets a fresh try.
 	let failedSrc = $state<string | null>(null);
 
 	const initials = $derived(

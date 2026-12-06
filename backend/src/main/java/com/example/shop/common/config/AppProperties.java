@@ -46,7 +46,6 @@ public record AppProperties(
 
         public static final String PUBLIC_PREFIX = "public/";
 
-        /** The public base URL already points at the public/ prefix. */
         public String publicUrl(String key) {
             return key == null ? null : publicBaseUrl + "/" + key.substring(PUBLIC_PREFIX.length());
         }

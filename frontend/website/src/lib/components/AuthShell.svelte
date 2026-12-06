@@ -5,9 +5,7 @@
 	type Props = {
 		title: string;
 		subtitle: string;
-		/** A form-level error, such as wrong credentials. */
 		error?: string;
-		/** The link to the other auth page. */
 		footer: Snippet;
 		children: Snippet;
 	};

@@ -11,7 +11,6 @@
 	let stripe: Stripe | null = null;
 	let elements: StripeElements | null = null;
 
-	/** Stripe's iframe can't read our CSS variables, so pass it their resolved values. */
 	function appearance() {
 		const css = getComputedStyle(document.documentElement);
 		const token = (name: string) => css.getPropertyValue(name).trim();
@@ -27,7 +26,6 @@
 		};
 	}
 
-	// A fresh SetupIntent each time the modal opens; the element is torn down when it closes.
 	$effect(() => {
 		if (!open) return;
 		let cancelled = false;
@@ -65,7 +63,6 @@
 		const { error: stripeError } = await stripe.confirmSetup({
 			elements,
 			redirect: 'if_required',
-			// Only used by payment methods that must leave the page; cards confirm in place.
 			confirmParams: { return_url: `${location.origin}/account/cards` }
 		});
 		if (stripeError) {

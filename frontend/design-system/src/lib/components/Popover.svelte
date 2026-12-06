@@ -3,16 +3,12 @@
 	import Button, { type ButtonSize, type ButtonVariant } from './Button.svelte';
 
 	type Props = {
-		/** The trigger button's content. */
 		trigger: Snippet;
-		/** Accessible name, for a trigger without visible text. */
 		label?: string;
 		variant?: ButtonVariant;
 		size?: ButtonSize;
-		/** Which edge of the trigger the panel lines up with. */
 		align?: 'start' | 'end';
 		class?: string;
-		/** The panel. Clicking a link or button in it closes it. */
 		children: Snippet;
 	};
 
@@ -24,7 +20,6 @@
 	const gap = 6;
 	const margin = 8;
 
-	// The native popover gives Escape, outside-click dismissal, focus return and the top layer; this only places it.
 	function place(event: ToggleEvent) {
 		if (event.newState !== 'open') return;
 		const rect = anchor.getBoundingClientRect();

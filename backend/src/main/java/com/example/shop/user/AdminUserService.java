@@ -75,7 +75,6 @@ public class AdminUserService {
         return UserResponse.of(user, props.s3());
     }
 
-    /** Deactivating signs the user out of every session; an admin can't lock themselves out. */
     public UserResponse update(UUID actingAdminId, UUID id, UpdateUserRequest request) {
         User user = users.findById(id).orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND, "User"));
         boolean demotesSelf = request.role() != null && request.role() != UserRole.ADMIN;

@@ -9,7 +9,6 @@ import Table2 from '@lucide/svelte/icons/table-2';
 import Text from '@lucide/svelte/icons/text';
 import TextQuote from '@lucide/svelte/icons/text-quote';
 
-/** The contract's limit; the API answers 400 (code 4005) above it. */
 export const MAX_BLOCKS = 20;
 
 type CatalogEntry<T extends BlockType> = {
@@ -20,7 +19,6 @@ type CatalogEntry<T extends BlockType> = {
 	props: BlockProps[T];
 };
 
-/** The palette: every block type with the width and props a freshly added block starts with. */
 export const blockCatalog: { [T in BlockType]: CatalogEntry<T> } = {
 	gallery: {
 		label: 'Gallery',
@@ -90,7 +88,6 @@ function newId(layout: Layout): string {
 	return id;
 }
 
-/** Inserts a block with the catalog defaults at `index` (the end by default). */
 export function addBlock(layout: Layout, type: BlockType, index = layout.blocks.length): { layout: Layout; id: string } {
 	const { width, props } = blockCatalog[type];
 	const block = { id: newId(layout), type, width, props: structuredClone(props) } as Block;
@@ -98,7 +95,6 @@ export function addBlock(layout: Layout, type: BlockType, index = layout.blocks.
 	return { layout: { blocks }, id: block.id };
 }
 
-/** Moves the block at `from` to `to`. Out-of-range moves leave the layout as it was. */
 export function moveBlock(layout: Layout, from: number, to: number): Layout {
 	const n = layout.blocks.length;
 	if (from === to || from < 0 || to < 0 || from >= n || to >= n) return layout;
@@ -117,7 +113,6 @@ export function removeBlock(layout: Layout, id: string): Layout {
 	return { blocks: layout.blocks.filter((b) => b.id !== id) };
 }
 
-/** The contract's rules, checked before saving so the person sees the problem before the API does. */
 export function validateLayout(layout: Layout): string[] {
 	const errors: string[] = [];
 	const count = layout.blocks.length;
@@ -136,7 +131,6 @@ export function validateLayout(layout: Layout): string[] {
 	return errors;
 }
 
-/** One line about a block's settings, for the block list. */
 export function blockSummary(block: Block): string {
 	switch (block.type) {
 		case 'gallery':
@@ -156,5 +150,4 @@ export function blockSummary(block: Block): string {
 	}
 }
 
-/** Stable text for the unsaved-changes check. */
 export const snapshot = (value: unknown) => JSON.stringify(value);

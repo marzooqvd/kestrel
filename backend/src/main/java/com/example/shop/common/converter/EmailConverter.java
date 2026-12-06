@@ -9,12 +9,12 @@ import jakarta.persistence.Converter;
 public class EmailConverter implements AttributeConverter<String, String> {
 
     @Override
-    public String convertToDatabaseColumn(String email) { // Java → DB
+    public String convertToDatabaseColumn(String email) {
         return EmailUtils.normalize(email);
     }
 
     @Override
-    public String convertToEntityAttribute(String dbValue) { // DB → Java
+    public String convertToEntityAttribute(String dbValue) {
         return dbValue;
     }
 }

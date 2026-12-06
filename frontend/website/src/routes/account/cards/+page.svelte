@@ -24,7 +24,6 @@
 		cards = await api.me.cards();
 	}
 
-	// A payment method that had to leave the page comes back here with Stripe's redirect_status.
 	onMount(() => {
 		if (page.url.searchParams.get('redirect_status') !== 'succeeded') return;
 		toast.success('Card saved');

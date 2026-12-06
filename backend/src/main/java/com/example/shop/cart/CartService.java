@@ -83,7 +83,6 @@ public class CartService {
         return get(userId);
     }
 
-    /** Adds a guest cart to the saved one; unknown products are skipped and totals are capped at stock. */
     public Cart merge(UUID userId, List<MergeItem> items) {
         for (MergeItem item : items) {
             products.findById(item.productId()).filter(Product::isActive).ifPresent(product -> {
@@ -101,7 +100,6 @@ public class CartService {
         jdbc.sql("DELETE FROM cart_items WHERE user_id = ?").param(userId).update();
     }
 
-    /** productId to quantity, in the order items were first added. */
     @Transactional(readOnly = true)
     public Map<UUID, Integer> quantities(UUID userId) {
         Map<UUID, Integer> result = new LinkedHashMap<>();

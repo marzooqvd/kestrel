@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filtersHref, parseFilters, toProductQuery, withFilters, type CatalogFilters } from './filters';
 
-/** Reads a href back the way the catalog route does: params from the path, the rest from the query. */
 function fromHref(href: string): CatalogFilters {
 	const url = new URL(href, 'http://shop.test');
 	const [, , category, subcategory] = url.pathname.split('/').map(decodeURIComponent);

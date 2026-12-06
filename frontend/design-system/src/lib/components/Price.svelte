@@ -2,9 +2,7 @@
 	import { formatMoney } from '../format';
 
 	type Props = {
-		/** Integer minor units, like the API's priceCents. */
 		cents: number;
-		/** Lowercase or uppercase ISO code, such as 'usd'. */
 		currency: string;
 		size?: 'sm' | 'md' | 'lg' | 'xl';
 		locale?: string;

@@ -47,7 +47,7 @@
 			toast.success('User updated', `${saved.firstName} ${saved.lastName}`);
 		} catch (e) {
 			toast.error('Couldn’t update the user', errorMessage(e));
-			users.reload(); // put the control back to the stored value
+			users.reload();
 		} finally {
 			busy = null;
 		}

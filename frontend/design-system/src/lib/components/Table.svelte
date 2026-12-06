@@ -3,7 +3,6 @@
 		key: string;
 		label: string;
 		align?: 'start' | 'center' | 'end';
-		/** Any CSS width, such as '8rem' or '20%'. */
 		width?: string;
 	};
 </script>
@@ -14,18 +13,12 @@
 	type Props = {
 		columns: TableColumn[];
 		rows: Row[];
-		/** Stable key for each row. Defaults to the row's `id`. */
 		rowKey?: (row: Row) => string | number;
-		/** Custom cell content. Without it a cell shows `row[column.key]`. */
 		cell?: Snippet<[Row, TableColumn]>;
-		/** Custom header content. Without it a header shows `column.label`. */
 		head?: Snippet<[TableColumn]>;
-		/** Shown in place of the body when there are no rows. */
 		empty?: Snippet;
-		/** Makes rows clickable, with a hover state. */
 		onrowclick?: (row: Row) => void;
 		caption?: string;
-		/** Shorter rows for data-heavy back-office lists. */
 		dense?: boolean;
 		class?: string;
 	};
@@ -84,7 +77,6 @@
 
 <style>
 	.wrap {
-		/* Positioned, so absolutely placed cell content (such as .k-sr-only text) scrolls and clips with the table. */
 		position: relative;
 		width: 100%;
 		overflow-x: auto;

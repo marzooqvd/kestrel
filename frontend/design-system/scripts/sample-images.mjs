@@ -1,5 +1,3 @@
-// Writes the showcase's placeholder product photos (static/samples/*.svg).
-// Rerun with `node scripts/sample-images.mjs` after changing a shape or a palette.
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const out = new URL('../static/samples/', import.meta.url);

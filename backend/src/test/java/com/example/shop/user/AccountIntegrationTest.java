@@ -267,7 +267,6 @@ class AccountIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.customer.firstName").value("Deleted"))
                 .andExpect(jsonPath("$.shippingAddress").doesNotExist());
 
-        // The email is free to register again.
         mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
                 {"firstName": "New", "lastName": "Me", "email": "%s", "password": "longenough"}""".formatted(customer.email())))
                 .andExpect(status().isCreated());

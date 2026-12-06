@@ -28,7 +28,6 @@ import org.springframework.context.annotation.Profile;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** Fills an empty database with the dev accounts from docs/contract.md and a small demo catalog. */
 @Slf4j
 @Component
 @Profile("!prod")
@@ -169,7 +168,6 @@ public class DevDataSeeder implements ApplicationRunner {
                         "Classic low-top canvas sneakers on a natural rubber sole.",
                         "Upper", "Organic canvas", "Sole", "Natural rubber", "Sizes", "EU 36–46"));
 
-        // Two products show off per-product layouts; the rest use the global one.
         setLayout("aurora-noise-cancelling-headphones", new Layout(List.of(
                 block("sale", "banner", "full", Map.of("text", "Launch offer: free hard case with every pair", "tone", "accent")),
                 block("gallery", "gallery", "half", Map.of("style", "carousel")),

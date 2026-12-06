@@ -5,11 +5,9 @@
 	type Props = HTMLAttributes<HTMLElement> & {
 		title?: string;
 		description?: string;
-		/** Right side of the header, such as a button or a menu. */
 		actions?: Snippet;
 		footer?: Snippet;
 		padding?: 'none' | 'sm' | 'md' | 'lg';
-		/** Flat cards drop the shadow, for cards nested in other surfaces. */
 		flat?: boolean;
 		children?: Snippet;
 	};

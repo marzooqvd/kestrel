@@ -13,7 +13,6 @@ import com.example.shop.user.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
-/** Cards saved on the user's Stripe customer. Stripe holds the card data; we only keep the customer id. */
 @Service
 @RequiredArgsConstructor
 public class CardService {

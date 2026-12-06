@@ -2,7 +2,6 @@
 	import type { CartLine } from '@shop/api';
 	import { stockStatus, type Tone } from '@shop/ui';
 
-	/** What the shopper needs to know about a line's stock, or null when there's plenty. */
 	export function lineStock({ product, quantity }: CartLine): { tone: Tone; label: string; blocksCheckout: boolean } | null {
 		if (product.stock <= 0) return { tone: 'danger', label: 'Sold out. Remove it to check out.', blocksCheckout: true };
 		if (quantity > product.stock)

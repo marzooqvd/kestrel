@@ -5,7 +5,6 @@
 
 	type Props = Omit<HTMLButtonAttributes, 'children'> & {
 		icon: IconComponent;
-		/** Accessible name, also shown as a tooltip. */
 		label: string;
 		variant?: ButtonVariant;
 		size?: ButtonSize;

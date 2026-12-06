@@ -74,7 +74,6 @@ public class StripePaymentGateway implements PaymentGateway {
     public String createCustomer(UUID userId, String email, String name) {
         CustomerCreateParams params = CustomerCreateParams.builder()
                 .setEmail(email).setName(name).putMetadata("userId", userId.toString()).build();
-        // The idempotency key turns two racing first checkouts into one Stripe customer.
         return call("create customer", () -> stripe.v1().customers().create(params, idempotent("customer-" + userId)).getId());
     }
 
@@ -129,7 +128,6 @@ public class StripePaymentGateway implements PaymentGateway {
                 .setShippingAddressCollection(ShippingAddressCollection.builder().addAllAllowedCountry(SHIPPING_COUNTRIES).build())
                 .setAdaptivePricing(SessionCreateParams.AdaptivePricing.builder().setEnabled(false).build())
                 .addAllowedPaymentMethodType(SessionCreateParams.AllowedPaymentMethodType.CARD)
-                // Cards saved through a SetupIntent are "unspecified"; without this filter Checkout hides them.
                 .setSavedPaymentMethodOptions(SavedPaymentMethodOptions.builder()
                         .addAllowRedisplayFilter(AllowRedisplayFilter.ALWAYS)
                         .addAllowRedisplayFilter(AllowRedisplayFilter.LIMITED)

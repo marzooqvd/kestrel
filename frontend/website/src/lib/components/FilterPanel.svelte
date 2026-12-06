@@ -12,7 +12,6 @@
 
 	let { filters, categories, onchange }: Props = $props();
 
-	// Category links keep the other filters, so switching category doesn't drop a price range.
 	const href = (category: string | null, subcategory: string | null = null) =>
 		filtersHref(withFilters(filters, { category, subcategory }));
 	const current = (category: string | null, subcategory: string | null = null) =>

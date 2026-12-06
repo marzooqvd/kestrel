@@ -11,7 +11,6 @@ export type Section = { href: string; label: string; icon: IconComponent; roles:
 
 const staff = ['ADMIN', 'MANAGER'] as const;
 
-/** Every admin section, in sidebar order. The sidebar and the route guard both read this table. */
 export const sections: readonly Section[] = [
 	{ href: '/', label: 'Overview', icon: ChartColumn, roles: staff },
 	{ href: '/orders', label: 'Orders', icon: Receipt, roles: staff },
@@ -21,12 +20,10 @@ export const sections: readonly Section[] = [
 	{ href: '/users', label: 'Users', icon: Users, roles: ['ADMIN'] }
 ];
 
-/** Only staff may use the admin at all. A customer who signs in is signed straight back out. */
 export const isStaff = (role: Role) => role === 'ADMIN' || role === 'MANAGER';
 
 export const sectionsFor = (role: Role) => sections.filter((s) => s.roles.includes(role));
 
-/** The section a path belongs to: `/products/123` is in Products, and `/` only matches itself. */
 export function sectionOf(pathname: string): Section | undefined {
 	return sections.find((s) =>
 		s.href === '/' ? pathname === '/' : pathname === s.href || pathname.startsWith(`${s.href}/`)
@@ -36,10 +33,6 @@ export function sectionOf(pathname: string): Section | undefined {
 export const canVisit = (role: Role, pathname: string) =>
 	sectionOf(pathname)?.roles.includes(role) ?? isStaff(role);
 
-/**
- * Where the guard must send the browser, or null to stay. `user` is null when signed out,
- * and the session never holds a non-staff user.
- */
 export function redirectFor(
 	user: User | null,
 	url: { pathname: string; search: string; searchParams: { get(name: string): string | null } }
@@ -52,7 +45,6 @@ export function redirectFor(
 	return canVisit(user.role, url.pathname) ? null : '/';
 }
 
-/** Only same-origin paths, so a crafted `?next=//evil.example` can't bounce a fresh login offsite. */
 function safeNext(next: string | null): string {
 	return next?.startsWith('/') && !/^\/[/\\]/.test(next) ? next : '/';
 }

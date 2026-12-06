@@ -127,7 +127,6 @@ class CheckoutWebhookIntegrationTest extends IntegrationTest {
         assertThat(stock(cup)).isZero();
         mvc.perform(customer.auth(get("/cart"))).andExpect(jsonPath("$.items").isEmpty());
 
-        // The same event again, a second delivery under a new id, and a late expiry all change nothing.
         stripeEvent(eventId, "checkout.session.completed", sessionObject(sessionId, orderId, "paid")).andExpect(status().isOk());
         stripeEvent("evt_" + UUID.randomUUID(), "checkout.session.completed", sessionObject(sessionId, orderId, "paid"))
                 .andExpect(status().isOk());

@@ -20,13 +20,6 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * Turns every exception that escapes a controller into a ProblemDetail (RFC 9457) body
- * carrying our numeric {@code code} and a {@code timestamp}.
- *
- * Extending ResponseEntityExceptionHandler means Spring MVC's own errors (unknown route,
- * wrong HTTP method, unreadable JSON, missing parameter...) come out in the same shape.
- */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -35,13 +28,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final String TIMESTAMP = "timestamp";
     private static final String ERRORS = "errors";
 
-    /** One entry in the "errors" list of a validation failure. */
     public record FieldViolation(String field, String message) {
     }
-
-    // ---------------------------------------------------------------------
-    // Our own exceptions
-    // ---------------------------------------------------------------------
 
     @ExceptionHandler(AppException.class)
     public ProblemDetail handleAppException(AppException ex) {
@@ -54,14 +42,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(errorCode, ex.getMessage());
     }
 
-    // ---------------------------------------------------------------------
-    // Security exceptions thrown from inside a controller/service
-    // (e.g. @PreAuthorize). Without these, the catch-all below would turn a
-    // 403 into a 500. Errors raised in the security filter chain never reach
-    // this class; those are handled by the entry point / access-denied
-    // handler in step 8.
-    // ---------------------------------------------------------------------
-
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail handleAuthentication(AuthenticationException ex) {
         return problem(ErrorCode.UNAUTHENTICATED, ErrorCode.UNAUTHENTICATED.getMessageTemplate());
@@ -72,11 +52,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(ErrorCode.FORBIDDEN, ErrorCode.FORBIDDEN.getMessageTemplate());
     }
 
-    // ---------------------------------------------------------------------
-    // Validation
-    // ---------------------------------------------------------------------
-
-    /** @Valid on a @RequestBody DTO failed. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -90,7 +65,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return validationResponse(ex, violations, headers, request);
     }
 
-    /** Constraints directly on @PathVariable / @RequestParam (e.g. @Min(1) Long id) failed. */
     @Override
     protected ResponseEntity<Object> handleHandlerMethodValidationException(
             HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -105,23 +79,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return validationResponse(ex, violations, headers, request);
     }
 
-    // ---------------------------------------------------------------------
-    // Catch-all: anything we didn't anticipate
-    // ---------------------------------------------------------------------
-
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) {
-        // Full stack trace goes to the log; the client only ever sees the generic message,
-        // never ex.getMessage() (it can contain SQL, class names, file paths...).
         log.error("Unhandled exception", ex);
         return problem(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getMessageTemplate());
     }
-
-    // ---------------------------------------------------------------------
-    // Every response built by ResponseEntityExceptionHandler passes through
-    // here. Spring's built-in errors don't know about our numeric codes, so
-    // we add one based on the HTTP status.
-    // ---------------------------------------------------------------------
 
     @Override
     protected ResponseEntity<Object> createResponseEntity(
@@ -133,10 +95,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         return super.createResponseEntity(body, headers, statusCode, request);
     }
-
-    // ---------------------------------------------------------------------
-    // Helpers
-    // ---------------------------------------------------------------------
 
     private ResponseEntity<Object> validationResponse(
             Exception ex, List<FieldViolation> violations, HttpHeaders headers, WebRequest request) {

@@ -19,7 +19,6 @@ function productWith(blocks: unknown[]): ProductDetail {
 		description: 'Thrown by hand.',
 		images: [],
 		attributes: { Material: 'Stoneware' },
-		// Cast: the API may send block types this build doesn't know.
 		layout: { blocks: blocks as Block[] }
 	};
 }

@@ -17,7 +17,6 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
 
     Optional<Order> findByIdAndCustomerId(UUID id, UUID customerId);
 
-    /** Row lock so a webhook, an admin action and a refund request on one order never interleave. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from ShopOrder o where o.id = :id")
     Optional<Order> lockById(UUID id);

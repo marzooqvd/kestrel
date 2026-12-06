@@ -36,7 +36,6 @@
 	const dirty = $derived(draft !== undefined && snapshot(draft) !== saved);
 	confirmLeavingWhen(() => dirty && !deleted);
 
-	// The preview shows the draft's details, so price or image edits appear before saving.
 	const preview = $derived.by((): ProductDetail | null => {
 		if (!product || !draft) return null;
 		return {

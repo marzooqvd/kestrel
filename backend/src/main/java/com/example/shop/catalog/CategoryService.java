@@ -34,7 +34,6 @@ public class CategoryService {
         return categories.findAll().stream().collect(Collectors.toMap(Category::getId, Function.identity()));
     }
 
-    /** The category and its subcategories, which is what filtering "by category" means. */
     public Set<UUID> withChildren(Category category) {
         return Stream.concat(Stream.of(category), categories.findAll().stream()
                 .filter(c -> category.getId().equals(c.getParentId())))
@@ -42,7 +41,6 @@ public class CategoryService {
                 .collect(Collectors.toSet());
     }
 
-    /** Public counts include active products only; the admin sees every product that blocks a delete. */
     @Transactional(readOnly = true)
     public List<CategoryResponse> tree(boolean includeInactiveProducts) {
         List<Category> all = categories.findAll().stream().sorted(ORDER).toList();

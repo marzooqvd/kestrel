@@ -1,5 +1,3 @@
-// End-to-end smoke run against the live stack: API on :8080, Stripe CLI forwarding webhooks.
-// Pays a real Stripe Checkout (sandbox, card 4242) in headless Chrome, then refunds it from the admin API.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { payStripeCheckout } from './stripe.mjs';
@@ -33,7 +31,6 @@ async function until(label, fn, timeoutMs = 60_000) {
   }
 }
 
-// Auth: register, refresh rotates, reusing a rotated token revokes the family.
 const email = `smoke+${Date.now()}@shop.test`;
 const reg = await call('POST', '/auth/register', { body: { firstName: 'Smoke', lastName: 'Test', email, password: 'Smoke123!' } });
 assert.equal(reg.status, 201, JSON.stringify(reg.data));
@@ -50,7 +47,6 @@ const token = login.data.accessToken;
 assert.equal((await call('GET', '/admin/stats', { token })).status, 403);
 step('login; customer gets 403 on admin');
 
-// Catalog: categories, filter + sort.
 const cats = (await call('GET', '/categories')).data;
 assert.ok(cats.length > 0 && cats[0].children.length > 0, 'seeded category tree');
 const sub = cats[0].children[0];
@@ -69,7 +65,6 @@ const detail = (await call('GET', `/products/${product.slug}`)).data;
 assert.ok(detail.layout.blocks.length > 0, 'resolved layout');
 step(`catalog filter/sort/search (${page.totalElements} products in ${cats[0].name})`);
 
-// Wishlist and cart.
 assert.equal((await call('PUT', `/wishlist/${product.id}`, { token })).status, 204);
 assert.ok((await call('GET', '/wishlist', { token })).data.some((p) => p.id === product.id));
 const cart = (await call('PUT', `/cart/items/${product.id}`, { token, body: { quantity: 2 } })).data;
@@ -77,7 +72,6 @@ assert.equal(cart.itemCount, 2);
 assert.equal(cart.subtotalCents, product.priceCents * 2);
 step('wishlist and cart');
 
-// Checkout: pay the real Stripe-hosted page.
 const co = await call('POST', '/checkout', { token });
 assert.equal(co.status, 200, JSON.stringify(co.data));
 assert.match(co.data.checkoutUrl, /^https:\/\/checkout\.stripe\.com\//);
@@ -98,7 +92,6 @@ const after = (await call('GET', `/products/${product.slug}`)).data;
 assert.equal(after.stock, detail.stock - 2, 'stock decremented');
 step(`order #${paid.number} PAID by webhook; cart cleared; stock ${detail.stock} → ${after.stock}`);
 
-// Refunds from the admin side, settled by webhook.
 const admin = (await call('POST', '/auth/login', { body: { email: 'admin@shop.test', password: 'Admin123!' } })).data.accessToken;
 const part = Math.floor(paid.totalCents / 2);
 const rf1 = await call('POST', `/admin/orders/${paid.id}/refunds`, { token: admin, body: { amountCents: part, reason: 'smoke partial' } });

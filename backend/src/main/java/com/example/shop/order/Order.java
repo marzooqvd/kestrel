@@ -31,10 +31,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/**
- * An order and its status changes. Each transition method checks the current status first and reports whether it
- * changed anything, so a replayed or late webhook converges instead of applying twice.
- */
 @Entity(name = "ShopOrder")
 @Table(name = "orders")
 @Getter

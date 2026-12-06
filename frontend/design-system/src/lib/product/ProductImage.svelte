@@ -4,7 +4,6 @@
 	type Props = {
 		src: string | null | undefined;
 		alt: string;
-		/** CSS aspect ratio of the frame. */
 		ratio?: string;
 		loading?: 'lazy' | 'eager';
 		class?: string;

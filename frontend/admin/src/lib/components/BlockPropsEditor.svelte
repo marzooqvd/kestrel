@@ -4,7 +4,6 @@
 
 	let { block = $bindable() }: { block: Block } = $props();
 
-	// Trust badges are edited as one per line; the text keeps what's typed, the items drop blank lines.
 	let badgeText = $state(block.type === 'trustBadges' ? block.props.items.join('\n') : '');
 </script>
 

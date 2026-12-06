@@ -40,8 +40,6 @@ public class SecurityConfig {
             HttpSecurity http,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
 
-        // Filter-chain errors never reach @RestControllerAdvice on their own; hand them over so
-        // 401/403 bodies are the same ProblemDetail as every other error.
         AuthenticationEntryPoint entryPoint = (request, response, ex) -> resolver.resolveException(request, response, null, ex);
         AccessDeniedHandler deniedHandler = (request, response, ex) -> resolver.resolveException(request, response, null, ex);
 

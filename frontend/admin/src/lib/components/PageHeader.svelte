@@ -5,9 +5,7 @@
 	type Props = {
 		title: string;
 		description?: string;
-		/** A link back to the parent list, shown above the title. */
 		back?: { href: string; label: string };
-		/** Badges or other status next to the title. */
 		meta?: Snippet;
 		actions?: Snippet;
 	};

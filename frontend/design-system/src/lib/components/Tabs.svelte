@@ -11,7 +11,6 @@
 		onchange?: (value: string) => void;
 		label?: string;
 		class?: string;
-		/** The panel for the selected tab. */
 		children?: Snippet<[string]>;
 	};
 

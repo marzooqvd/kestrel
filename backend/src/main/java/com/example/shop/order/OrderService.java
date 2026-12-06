@@ -51,7 +51,6 @@ public class OrderService {
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Order"));
     }
 
-    /** checkout.session.completed with payment_status paid. */
     public void completeCheckout(UUID orderId, String sessionId, String paymentIntentId, Address shipping) {
         Order order = lock(orderId, sessionId).orElse(null);
         if (order == null) {
@@ -71,7 +70,6 @@ public class OrderService {
         log.info("Order {} paid", order.getNumber());
     }
 
-    /** checkout.session.expired. */
     public void expireCheckout(UUID orderId, String sessionId) {
         lock(orderId, sessionId).ifPresentOrElse(
                 order -> log.info("Order {} {} on session expiry", order.getNumber(),
@@ -79,7 +77,6 @@ public class OrderService {
                 () -> log.warn("Checkout session {} expired but no order matches (orderId {})", sessionId, orderId));
     }
 
-    /** refund.updated, or one refund of charge.refunded. Matches by Stripe id, else by our id in the metadata. */
     public void settleRefund(String stripeRefundId, UUID refundId, String stripeStatus) {
         Refund.Status outcome = switch (stripeStatus == null ? "" : stripeStatus) {
             case "succeeded" -> Refund.Status.SUCCEEDED;

@@ -8,9 +8,7 @@
 		title: string;
 		description?: string;
 		size?: 'sm' | 'md' | 'lg';
-		/** Where the panel sits. Drawer uses left and right. */
 		placement?: 'center' | 'left' | 'right';
-		/** Clicking the dimmed backdrop closes. Off for forms where a stray click would lose input. */
 		dismissible?: boolean;
 		onclose?: () => void;
 		footer?: Snippet;
@@ -34,7 +32,6 @@
 
 	let dialog: HTMLDialogElement;
 
-	// The native modal dialog gives us the focus trap, Escape, inert background and top layer.
 	$effect(() => {
 		if (open && !dialog.open) dialog.showModal();
 		else if (!open && dialog.open) dialog.close();

@@ -10,7 +10,6 @@
 
 	let { props }: BlockComponentProps<'trustBadges'> = $props();
 
-	// Badges are free text, so pick an icon from the words in them.
 	const icons: [RegExp, IconComponent][] = [
 		[/ship|deliver/i, Truck],
 		[/return|exchange|refund/i, RotateCcw],

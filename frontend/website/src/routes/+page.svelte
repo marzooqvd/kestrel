@@ -44,7 +44,6 @@
 						{#if category.imageUrl}
 							<ProductImage src={category.imageUrl} alt="" ratio="1" />
 						{:else}
-							<!-- No image yet: the category's own names make the tile. -->
 							<span class="tile" aria-hidden="true">
 								<span class="k-display tile-name">{category.name}</span>
 								<span class="tile-subs">{category.children.map((c) => c.name).join(' · ')}</span>

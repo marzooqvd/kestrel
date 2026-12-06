@@ -12,7 +12,6 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Two levels only: parentId null is a category, otherwise a subcategory of a top-level one. */
 @Entity
 @Table(name = "categories")
 @SQLDelete(sql = "UPDATE categories SET deleted_at = now() WHERE id = ?")

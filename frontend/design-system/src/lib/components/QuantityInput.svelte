@@ -8,7 +8,6 @@
 		max?: number;
 		size?: 'sm' | 'md' | 'lg';
 		disabled?: boolean;
-		/** Accessible name for the number field. */
 		label?: string;
 		onchange?: (value: number) => void;
 		class?: string;

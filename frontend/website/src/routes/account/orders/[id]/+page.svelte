@@ -137,7 +137,6 @@
 		font-size: var(--text-sm);
 	}
 
-	/* Vertical on phones; one row from 640px, so a step never wraps away from its connector. */
 	.timeline {
 		display: flex;
 		flex-direction: column;

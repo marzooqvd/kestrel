@@ -6,10 +6,8 @@
 	type Props = {
 		label: string;
 		hint?: string;
-		/** Replaces the hint, marks the control invalid and is announced with it. */
 		error?: string | null;
 		required?: boolean;
-		/** Visually hides the label but keeps it for screen readers. */
 		hideLabel?: boolean;
 		id?: string;
 		class?: string;

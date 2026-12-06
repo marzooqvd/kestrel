@@ -2,10 +2,6 @@ import type { OrderDetail } from '@shop/api';
 
 type PollOptions = { intervalMs?: number; maxAttempts?: number; signal?: AbortSignal };
 
-/**
- * Calls `load`, then calls it again every `intervalMs` until `done` accepts the result, `maxAttempts` loads
- * have run, or `signal` aborts. Resolves to the last result, which the caller checks with `done` again.
- */
 export async function pollUntil<T>(
 	load: () => Promise<T>,
 	done: (value: T) => boolean,
@@ -22,5 +18,4 @@ export async function pollUntil<T>(
 	}
 }
 
-/** The Stripe webhook has decided the order: paid (or later), or cancelled. */
 export const orderSettled = (order: OrderDetail) => order.status !== 'PENDING_PAYMENT';

@@ -1,6 +1,4 @@
-/* Admin-only helpers. Everything else comes from @shop/ui's tokens and components. */
 
-/* A link whose hit area covers its whole table row: one tab stop per row, and middle-click still works. */
 tr:has(> td .row-link) {
 	position: relative;
 }
@@ -23,7 +21,6 @@ tr:has(> td .row-link):hover {
 .row-link:focus-visible::after {
 	box-shadow: inset 0 0 0 2px var(--color-focus);
 }
-/* Controls inside a linked row sit above the stretched link. */
 tr:has(> td .row-link) :is(button, a:not(.row-link), input, select, label) {
 	position: relative;
 	z-index: 1;

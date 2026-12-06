@@ -2,7 +2,6 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	type Props = {
-		/** The last item is the current page and is not a link. */
 		items: { label: string; href?: string }[];
 		class?: string;
 	};

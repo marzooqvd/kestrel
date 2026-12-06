@@ -3,7 +3,6 @@
 	import { ProductCard, Skeleton } from '@shop/ui';
 
 	type Props = {
-		/** Leave out while loading to show `skeleton` placeholder cards. */
 		products?: ProductSummary[];
 		skeleton?: number;
 	};

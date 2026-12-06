@@ -4,13 +4,11 @@
 	export type MenuItem = {
 		label: string;
 		icon?: IconComponent;
-		/** A link item. Without it the item is a button that calls onselect. */
 		href?: string;
 		onselect?: () => void;
 		danger?: boolean;
 		disabled?: boolean;
 	};
-	/** Spread these onto the trigger button: they wire up the ARIA state and the keyboard. */
 	export type MenuTriggerProps = {
 		id: string;
 		'aria-haspopup': 'menu';
@@ -27,9 +25,7 @@
 	type Props = {
 		items: MenuItem[];
 		trigger: Snippet<[MenuTriggerProps]>;
-		/** Content above the items that isn't an action, such as the signed-in user. */
 		header?: Snippet;
-		/** Which edge of the trigger the panel lines up with. */
 		align?: 'start' | 'end';
 		class?: string;
 	};
@@ -100,7 +96,6 @@
 		item.onselect?.();
 	}
 
-	// A press anywhere outside closes the menu without stealing focus from what was pressed.
 	$effect(() => {
 		if (!open) return;
 		const onpointerdown = (event: PointerEvent) => {
@@ -194,7 +189,6 @@
 	.item:hover {
 		background: var(--color-fill-hover);
 	}
-	/* Focus moves with the arrow keys, so the focused item carries the highlight instead of a ring. */
 	.item:focus {
 		outline: none;
 		box-shadow: none;

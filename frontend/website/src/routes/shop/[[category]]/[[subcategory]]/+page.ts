@@ -9,6 +9,5 @@ export async function load({ params, url, parent }) {
 	if ((params.category && !category) || (params.subcategory && !subcategory)) error(404, 'We couldn’t find that category.');
 
 	const filters = parseFilters(params, url.searchParams);
-	// Not awaited, so a filter change shows skeletons at once instead of holding the old page.
 	return { filters, category, subcategory, products: api.catalog.products(toProductQuery(filters)) };
 }

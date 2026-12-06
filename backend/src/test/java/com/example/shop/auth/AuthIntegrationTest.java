@@ -108,11 +108,9 @@ class AuthIntegrationTest extends IntegrationTest {
         String rotated = first.getResponse().getCookie("refresh_token").getValue();
         assertThat(rotated).isNotEqualTo(login.refreshToken());
 
-        // The old token is replayed: that is theft, so the whole login is revoked.
         refresh(login.refreshToken()).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2004));
         refresh(rotated).andExpect(status().isUnauthorized());
 
-        // Other logins of the same user are separate families and survive.
         Login other = login(login.email(), PASSWORD);
         refresh(other.refreshToken()).andExpect(status().isOk());
     }

@@ -22,7 +22,6 @@ import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
-/** S3 (LocalStack in dev). Keys under public/ are world-readable; everything else is reached through presigned URLs. */
 @Service
 public class StorageService {
     private final S3Client s3;
@@ -55,7 +54,6 @@ public class StorageService {
             this.magic = magic;
         }
 
-        /** Sniffs the bytes rather than trusting the client's Content-Type. */
         static ImageType of(byte[] bytes) {
             for (ImageType type : values()) {
                 boolean webpTail = type != WEBP || (bytes.length >= 12 && new String(bytes, 8, 4).equals("WEBP"));
@@ -67,7 +65,6 @@ public class StorageService {
         }
     }
 
-    /** Stores a JPEG, PNG or WebP upload at public/{folder}/{random}.{ext} and returns its key. */
     public String putPublicImage(String folder, MultipartFile file) {
         byte[] bytes;
         try {

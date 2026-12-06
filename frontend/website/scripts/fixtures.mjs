@@ -1,5 +1,3 @@
-// A stand-in for the Spring Boot API, built from the shapes in docs/contract.md, for the screenshot script.
-// It lives in scripts/, outside the app bundle. Images are the design system's sample SVGs.
 
 const img = (name) => `/fixture-images/${name}.svg`;
 const now = Date.parse('2026-12-01T10:00:00Z');
@@ -17,7 +15,6 @@ const drinkware = ref('c-drinkware', 'Drinkware', 'drinkware');
 const vases = ref('c-vases', 'Vases', 'vases');
 const candles = ref('c-candles', 'Candles', 'candles');
 
-// [name, price in cents, stock, image, category, subcategory]
 const rows = [
 	['Hearth Stoneware Pitcher', 6800, 4, 'pitcher-terracotta', dining, serveware],
 	['Ink Glazed Mug', 2400, 32, 'mug-ink', dining, drinkware],
@@ -74,7 +71,7 @@ export const categories = [
 	cat(kitchen, [cookware, utensils], 'tray-walnut', 'Tools and bakeware that earn their place on the counter.'),
 	cat(dining, [serveware, drinkware], 'pitcher-terracotta', 'Stoneware for the table, thrown by hand.'),
 	cat(home, [vases, candles], 'vase-rust', 'Small things that make a room feel lived in.'),
-	cat(gifts, [], null, null) // no image: the home page draws a name tile instead
+	cat(gifts, [], null, null)
 ];
 
 const layout = {
@@ -200,7 +197,6 @@ function listProducts(q) {
 
 const problem = (status, title, detail) => ({ status, body: { status, title, detail, code: 0, timestamp: new Date(now).toISOString() } });
 
-/** Answers one API call. `signedIn` decides what /auth/refresh says, which is what restores a session. */
 export function respond(method, path, query, { signedIn }) {
 	const auth = { accessToken: 'fixture-token', expiresIn: 900, user };
 	const routes = [

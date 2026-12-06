@@ -1,5 +1,3 @@
-// A stand-in for the Spring Boot API, built from the shapes in docs/contract.md. The screenshot script
-// serves it through Playwright's page.route, so it never ships in the app.
 import { readFileSync } from 'node:fs';
 
 const samples = new URL('../../design-system/static/samples/', import.meta.url).pathname;
@@ -188,7 +186,6 @@ const page = (items, query, defaultSize = 20) => {
 	return { content: items.slice(p * size, (p + 1) * size), page: p, size, totalElements: items.length, totalPages: Math.max(1, Math.ceil(items.length / size)) };
 };
 
-/** One fixture API per browser context. `slowPolls` is how many order reads a refund stays PENDING for. */
 export function createFixtureApi({ slowPolls = 2 } = {}) {
 	let signedIn = null;
 	let layout = structuredClone(globalLayout);
@@ -332,7 +329,6 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 	};
 }
 
-/** Serves product images from the design system's samples, standing in for LocalStack S3. */
 export function serveSample(route) {
 	const name = new URL(route.request().url()).pathname.split('/').pop();
 	try {

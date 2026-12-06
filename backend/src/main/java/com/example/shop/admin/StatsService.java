@@ -35,7 +35,6 @@ public class StatsService {
             List<OrderSummary> recentOrders, List<ProductSummary> lowStock) {
     }
 
-    /** Revenue is captured money minus refunds, bucketed by the UTC day it was paid. */
     @Transactional(readOnly = true)
     public Stats stats() {
         List<String> paid = OrderStatus.PAID_STATUSES.stream().map(Enum::name).toList();

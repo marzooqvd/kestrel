@@ -10,7 +10,6 @@
 	type Props = {
 		draft: ProductDraft;
 		categories: Category[];
-		/** Keyed by the API's field names, from client checks or the ProblemDetail. */
 		errors: Record<string, string>;
 	};
 	let { draft = $bindable(), categories, errors }: Props = $props();

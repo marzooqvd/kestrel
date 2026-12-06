@@ -84,7 +84,6 @@ class CatalogIntegrationTest extends IntegrationTest {
                 .param("minPrice", "9000").param("maxPrice", "50000"))
                 .andExpect(jsonPath("$.content[*].name").value(containsInAnyOrder("Alpha " + tag, "Charlie " + tag)));
 
-        // Keyword search is case-insensitive over name and description, and % is a literal.
         mvc.perform(get("/products").param("q", "RANGEFINDER").param("category", top.slug()))
                 .andExpect(jsonPath("$.content[*].name").value(contains("Charlie " + tag)));
         mvc.perform(get("/products").param("q", "100%").param("category", top.slug()))

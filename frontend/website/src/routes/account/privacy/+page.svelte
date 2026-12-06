@@ -22,7 +22,6 @@
 	let confirmOpen = $state(false);
 	let deleting = $state(false);
 
-	// While a request is processing, check every few seconds; stops once nothing is pending or the page closes.
 	$effect(() => {
 		if (!pending) return;
 		const controller = new AbortController();

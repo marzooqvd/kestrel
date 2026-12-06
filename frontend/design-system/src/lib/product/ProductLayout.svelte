@@ -5,14 +5,11 @@
 	import type { ProductLayoutContext } from './types';
 
 	type Props = {
-		/** Its `layout` decides which blocks render. The admin preview passes a draft layout here. */
 		product: ProductDetail;
 		related: ProductSummary[];
 		inWishlist: boolean;
-		/** May return a promise; the buy box shows a spinner until it settles. */
 		onAddToCart: (quantity: number) => unknown;
 		onToggleWishlist: () => unknown;
-		/** Link for related product cards. */
 		productHref?: (product: ProductSummary) => string;
 		class?: string;
 	};
@@ -36,7 +33,6 @@
 		productHref
 	});
 
-	// Layouts come from the API, so a type this build doesn't know yet is skipped instead of crashing.
 	const known = (block: Block) => Object.hasOwn(blockComponents, block.type);
 	type AnyBlock = Component<{ props: Block['props']; ctx: ProductLayoutContext }>;
 </script>
@@ -69,8 +65,6 @@
 		grid-column: span 12;
 		min-width: 0;
 	}
-	/* A container query, so the admin preview matches its own width rather than the window's.
-	   The column gap only applies here: 11 gaps would otherwise force a wide minimum width. */
 	@container (min-width: 900px) {
 		.grid {
 			column-gap: var(--space-12);

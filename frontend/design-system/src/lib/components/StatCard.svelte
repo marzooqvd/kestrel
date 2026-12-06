@@ -5,13 +5,10 @@
 
 	type Props = {
 		label: string;
-		/** Already formatted, such as formatMoney(...) or a count. */
 		value: string;
 		icon?: IconComponent;
-		/** Change against the previous period, such as '+12.4%'. */
 		delta?: string;
 		trend?: 'up' | 'down' | 'flat';
-		/** Small text after the delta, such as 'vs last month'. */
 		hint?: string;
 		class?: string;
 	};

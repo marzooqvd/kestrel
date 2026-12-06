@@ -56,10 +56,6 @@ public class AdminOrderService {
         return orders.findById(id).map(OrderDetail::of).orElseThrow(() -> notFound());
     }
 
-    /**
-     * Cancelling expires the Stripe session first: Stripe refuses once the customer has paid, so a payment racing
-     * the cancel is rejected here instead of landing on a cancelled order.
-     */
     public OrderDetail changeStatus(UUID id, OrderStatus target) {
         if (target == OrderStatus.CANCELLED) {
             Order current = tx.execute(s -> orders.findById(id).orElseThrow(() -> notFound()));

@@ -13,7 +13,6 @@ export const statusMeta: Record<OrderStatus, { label: string; tone: Tone }> = {
 
 export type TimelineStep = { label: string; state: 'done' | 'upcoming' | 'stopped'; at?: string | null };
 
-/** How far along the normal path each status is. Refunds happen after payment; when isn't known beyond that. */
 const reached: Record<OrderStatus, number> = {
 	PENDING_PAYMENT: 0,
 	PAID: 1,

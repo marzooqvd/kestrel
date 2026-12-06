@@ -15,7 +15,6 @@
 		busy = true;
 		errors = noErrors;
 		try {
-			// Signing in merges the guest cart (see state.svelte.ts).
 			await api.login({ email: String(form.get('email')).trim(), password: String(form.get('password')) });
 			await goto(data.next);
 		} catch (error) {

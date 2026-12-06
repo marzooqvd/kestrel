@@ -121,7 +121,6 @@
 		opacity: 0;
 		transition: opacity var(--duration-fast) var(--ease-out);
 	}
-	/* Revealed on hover, and whenever keyboard focus is inside the tile. */
 	.tile:hover .tools,
 	.tile:focus-within .tools {
 		opacity: 1;

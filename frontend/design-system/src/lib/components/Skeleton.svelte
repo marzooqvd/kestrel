@@ -2,7 +2,6 @@
 	type Props = {
 		width?: string;
 		height?: string;
-		/** Any radius token name, such as 'md' or 'full'. */
 		radius?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 		class?: string;
 	};

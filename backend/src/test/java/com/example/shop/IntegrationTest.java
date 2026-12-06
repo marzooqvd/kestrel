@@ -34,7 +34,6 @@ import com.example.shop.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
 import com.stripe.net.Webhook;
 
-/** One shared Spring context and database for every integration test; tests create their own uniquely named data. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -76,7 +75,6 @@ public abstract class IntegrationTest {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
-    /** An active product in its own fresh category. */
     protected Product newProduct(long priceCents, int stock) {
         Category category = new Category();
         category.setName(unique("Category"));
@@ -114,7 +112,6 @@ public abstract class IntegrationTest {
                 .formatted(sessionId, paymentStatus, orderId.toString().replace("-", ""), orderId);
     }
 
-    /** A PAID order for one of each product, settled through a signed checkout.session.completed event. */
     protected UUID paidOrder(Login login, Product... products) throws Exception {
         for (Product product : products) {
             addToCart(login, product, 1);
@@ -146,7 +143,6 @@ public abstract class IntegrationTest {
                 result.getResponse().getCookie("refresh_token").getValue());
     }
 
-    /** Delivers a Stripe event signed the way Stripe signs it: HMAC-SHA256 of "timestamp.payload" with the endpoint secret. */
     protected ResultActions stripeEvent(String eventId, String type, String object) throws Exception {
         String payload = """
                 {"id": "%s", "object": "event", "type": "%s", "data": {"object": %s}}""".formatted(eventId, type, object);

@@ -10,7 +10,6 @@ public final class Slugs {
     private Slugs() {
     }
 
-    /** The explicit slug when given, else one derived from the name; both are normalized to a-z, 0-9 and dashes. */
     public static String of(String slug, String name) {
         String source = slug == null || slug.isBlank() ? name : slug;
         String result = Normalizer.normalize(source, Normalizer.Form.NFD)

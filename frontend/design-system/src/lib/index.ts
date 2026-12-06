@@ -1,4 +1,3 @@
-// Styles are a separate import, once per app: import '@shop/ui/styles.css';
 
 export { default as Alert } from './components/Alert.svelte';
 export { default as Avatar } from './components/Avatar.svelte';

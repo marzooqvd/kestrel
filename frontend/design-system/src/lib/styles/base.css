@@ -113,7 +113,6 @@ hr {
 	box-shadow: var(--focus-ring);
 }
 
-/* Utility classes the apps can use without writing CSS for these three common needs. */
 .k-sr-only {
 	position: absolute;
 	width: 1px;
@@ -146,10 +145,6 @@ hr {
 	}
 }
 
-/*
- * Tone classes map one tone onto four custom properties, so Badge, Alert, Toast and Banner
- * all read --tone-* instead of repeating a block per tone.
- */
 .k-tone-neutral {
 	--tone-solid: var(--color-text-subtle);
 	--tone-subtle: var(--color-surface-sunken);
@@ -187,12 +182,10 @@ hr {
 	--tone-text: var(--color-info-text);
 }
 
-/* An open modal dialog stops the page behind it from scrolling. */
 html:has(dialog:modal) {
 	overflow: hidden;
 }
 
-/* The box shared by Input, Textarea and Select. */
 .k-control {
 	--control-h: var(--control-h-md);
 	display: flex;

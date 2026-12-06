@@ -1,6 +1,5 @@
 import { getContext, setContext } from 'svelte';
 
-/** What a Field tells the control inside it, so label, hint and error wire up without passing ids by hand. */
 export type FieldContext = {
 	readonly id: string;
 	readonly describedBy: string | undefined;

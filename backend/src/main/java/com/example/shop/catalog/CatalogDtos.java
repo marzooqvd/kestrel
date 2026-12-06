@@ -66,13 +66,11 @@ public final class CatalogDtos {
             Layout layoutOverride) {
     }
 
-    /** Query string of GET /products. */
     public record ProductQuery(
             String category, String subcategory, String q, Long minPrice, Long maxPrice, Boolean inStock, String sort,
             Integer page, Integer size) {
     }
 
-    /** Query string of GET /admin/products. */
     public record AdminProductQuery(String q, UUID category, Boolean active, String sort, Integer page, Integer size) {
     }
 }

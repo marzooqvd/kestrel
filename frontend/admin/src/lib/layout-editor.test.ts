@@ -26,7 +26,7 @@ describe('layout editor operations', () => {
 
 		const top = addBlock(layout, 'trustBadges', 0);
 		expect(top.layout.blocks[0]!.type).toBe('trustBadges');
-		expect(ids(layout)).toEqual(['a', 'b', 'c']); // the original is untouched
+		expect(ids(layout)).toEqual(['a', 'b', 'c']);
 	});
 
 	it('gives each added block its own props, so editing one never edits another', () => {

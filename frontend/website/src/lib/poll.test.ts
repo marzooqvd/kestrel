@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { OrderDetail, OrderStatus } from '@shop/api';
 import { orderSettled, pollUntil } from './poll';
 
-/** A fake GET /orders/{id} that answers with each status in turn, then keeps the last one. */
 function orderSequence(...statuses: OrderStatus[]) {
 	let calls = 0;
 	const load = async () => {
@@ -41,7 +40,6 @@ describe('waiting for the Stripe webhook on the success page', () => {
 	it('stops when aborted, for example when the shopper leaves the page', async () => {
 		const server = orderSequence('PENDING_PAYMENT');
 		const controller = new AbortController();
-		// A 10 s interval: if abort didn't cut the wait short, the test would time out.
 		const polling = pollUntil(server.load, orderSettled, { intervalMs: 10_000, signal: controller.signal });
 		await new Promise((resolve) => setTimeout(resolve, 0));
 

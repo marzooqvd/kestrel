@@ -132,7 +132,6 @@
 		gap: var(--space-2);
 		overflow-x: auto;
 		scrollbar-width: none;
-		/* Room for the selected outline, which overflow would clip. */
 		padding: 4px;
 		margin: -4px;
 	}

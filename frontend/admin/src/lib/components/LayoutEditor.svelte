@@ -25,10 +25,8 @@
 
 	type Props = {
 		layout: Layout;
-		/** The product the preview renders the layout with. */
 		product: ProductDetail | null;
 		related: ProductSummary[];
-		/** Errors from the last save, shown above the block list. */
 		serverErrors?: string[];
 		previewTools?: Snippet;
 	};
@@ -61,7 +59,6 @@
 		layout = next;
 		announcement = `Moved ${label(block.type)} to position ${to + 1} of ${layout.blocks.length}.`;
 		if (!via) return;
-		// The pressed button may now be disabled at either end; keep focus on a live control of the same block.
 		await tick();
 		const same = document.getElementById(`${uid}-${block.id}-${via}`) as HTMLButtonElement | null;
 		const other = document.getElementById(`${uid}-${block.id}-${via === 'up' ? 'down' : 'up'}`);

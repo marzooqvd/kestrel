@@ -1,6 +1,3 @@
-// Starts the website dev server, answers /api from fixtures (scripts/fixtures.mjs), drives the main pages in
-// headless Chromium at 1440px and 390px, and writes screenshots/*.png. Fails on page errors, horizontal
-// overflow, or a broken flow. Run with `pnpm --filter website screenshots`.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -12,7 +9,6 @@ const outDir = new URL('../screenshots/', import.meta.url).pathname;
 const samples = new URL('../../design-system/static/samples/', import.meta.url).pathname;
 mkdirSync(outDir, { recursive: true });
 
-// Port 0: the OS picks a free one, so parallel runs and other dev servers never collide.
 const server = await createServer({ root, logLevel: 'error', server: { port: 0 } });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
@@ -57,7 +53,6 @@ async function openPage(label, viewport, { signedIn }) {
 
 async function settle(page) {
 	await page.waitForLoadState('networkidle');
-	// A full-page capture never scrolls, so lazy images below the fold would stay blank.
 	await page.evaluate(async () => {
 		const images = [...document.images];
 		for (const img of images) img.loading = 'eager';
@@ -89,7 +84,6 @@ try {
 			await page.keyboard.press('Escape');
 		}
 
-		// Filter state comes from the URL: in-stock Dining under $70, cheapest first.
 		await page.goto(`${base}/shop/dining?inStock=1&sort=price_asc&max=70`);
 		await page.getByText(/^\d+ products?$/).waitFor();
 		const names = await page.locator('main h3').allTextContents();
@@ -102,7 +96,6 @@ try {
 			await capture(page, label, 'catalog-filters', { fullPage: false });
 			await page.keyboard.press('Escape');
 		} else {
-			// Changing sort rewrites the URL, so the state is shareable and back/forward works.
 			await page.getByRole('combobox', { name: 'Sort by' }).selectOption('name_asc');
 			await page.waitForURL(/sort=name_asc/);
 			await page.goBack();
@@ -121,7 +114,6 @@ try {
 		await page.getByRole('heading', { name: 'Order summary' }).waitFor();
 		await capture(page, label, 'cart');
 
-		// Checkout as a guest goes to sign in; signing in merges the guest cart into the server cart.
 		await page.getByRole('button', { name: 'Checkout' }).click();
 		await page.waitForURL(/\/login\?redirect=%2Fcart/);
 		await capture(page, label, 'login');

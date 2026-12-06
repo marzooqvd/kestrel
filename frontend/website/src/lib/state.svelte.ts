@@ -10,7 +10,6 @@ export { api };
 export const session = $state({ user: null as User | null });
 export const ui = $state({ cartOpen: false });
 
-// globalThis, so importing this module outside a browser (the build reads +layout.ts) doesn't throw.
 export const cart = new CartStore(api, globalThis.localStorage);
 
 export const wishlist = new (class {
@@ -21,7 +20,6 @@ export const wishlist = new (class {
 		this.items = await api.wishlist.list();
 	}
 
-	/** Optimistic: the heart fills at once and empties again if the server refuses. */
 	async toggle(product: ProductSummary) {
 		const previous = this.items;
 		const saved = this.ids.has(product.id);
@@ -35,7 +33,6 @@ export const wishlist = new (class {
 	}
 })();
 
-// Every sign-in (login, register, session restore) merges the guest cart; sign-out returns to it.
 api.onAuthChange((user) => {
 	const previous = session.user;
 	session.user = user;
@@ -69,7 +66,6 @@ export async function setCartQuantity(product: ProductSummary, quantity: number)
 	}
 }
 
-/** Guests go to sign in first and come back to `returnTo`. */
 export async function toggleWishlist(product: ProductSummary, returnTo: string) {
 	if (!session.user) return goto(loginHref(returnTo));
 	const saving = !wishlist.ids.has(product.id);
@@ -81,7 +77,6 @@ export async function toggleWishlist(product: ProductSummary, returnTo: string) 
 	}
 }
 
-/** Creates the order and leaves for Stripe Checkout. Resolves only on failure, so a spinner can stay up. */
 export async function checkout() {
 	if (!session.user) return goto(loginHref('/cart'));
 	try {

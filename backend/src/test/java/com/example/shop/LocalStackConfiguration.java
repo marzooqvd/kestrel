@@ -12,7 +12,6 @@ import org.testcontainers.utility.DockerImageName;
 public class LocalStackConfiguration {
     static final String BUCKET = "shop-media";
 
-    /** Started here so the bucket exists, with the same public-read policy as infra/localstack-init.sh. */
     @Bean
     LocalStackContainer localStackContainer() throws IOException, InterruptedException {
         LocalStackContainer localstack = new LocalStackContainer(DockerImageName.parse("localstack/localstack:4")).withServices("s3");

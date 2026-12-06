@@ -7,9 +7,7 @@
 
 	type Props = {
 		open: boolean;
-		/** The category to edit, or null to create one. */
 		category: Category | null;
-		/** Preset parent when creating a subcategory. */
 		parentId?: string | null;
 		tree: Category[];
 		onsaved: (category: Category) => void;
@@ -24,7 +22,6 @@
 	let uploading = $state(false);
 	let fileInput: HTMLInputElement;
 
-	// Reset the form each time the dialog opens.
 	$effect(() => {
 		if (!open) return;
 		errors = {};
@@ -35,7 +32,6 @@
 	});
 
 	const hasChildren = $derived(!!category?.children.length);
-	// The contract allows two levels: a parent must be top-level, and never the category itself.
 	const parentOptions = $derived([
 		{ value: '', label: 'None, top-level category' },
 		...tree.filter((c) => c.id !== category?.id).map((c) => ({ value: c.id, label: c.name }))

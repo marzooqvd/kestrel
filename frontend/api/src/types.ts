@@ -1,4 +1,3 @@
-// Transcribed from docs/contract.md. Change the contract first, then this file.
 
 export type Role = 'ADMIN' | 'MANAGER' | 'CUSTOMER';
 export type User = {
@@ -103,7 +102,6 @@ export type ProductQuery = PageQuery & {
 };
 export type AdminProductQuery = PageQuery & {
 	q?: string;
-	/** Category id, not slug. */
 	category?: string;
 	active?: boolean;
 	sort?: ProductSort;
@@ -193,7 +191,6 @@ export type AdminUserQuery = PageQuery & { q?: string; role?: Role };
 export type AdminUserInput = RegisterInput & { role: Role };
 export type AdminUserPatch = { role?: Role; active?: boolean };
 
-// Product page layout. Block is a union keyed by `type`, so `props` always matches its type.
 export type BlockProps = {
 	gallery: { style: 'carousel' | 'grid' };
 	buyBox: { showStock: boolean; showWishlist: boolean };

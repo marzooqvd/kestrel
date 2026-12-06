@@ -1,7 +1,6 @@
 import { STORE_CURRENCY, type AdminProduct, type Layout, type ProductInput } from '@shop/api';
 import { amountText, parseAmount } from './money.ts';
 
-/** What the product form edits. Price and stock stay as typed text until saving. */
 export type ProductDraft = {
 	name: string;
 	slug: string;
@@ -43,10 +42,6 @@ export function draftFrom(p: AdminProduct): ProductDraft {
 	};
 }
 
-/**
- * Turns the draft into the API's input, or the errors to show per field. Error keys match the
- * API's field names, so client and server errors land in the same place.
- */
 export function toInput(d: ProductDraft): { input: ProductInput } | { errors: Record<string, string> } {
 	const errors: Record<string, string> = {};
 	const priceCents = parseAmount(d.price, STORE_CURRENCY);

@@ -47,7 +47,6 @@
 			deleteOpen = false;
 			tree.reload();
 		} catch (e) {
-			// A 409 (code 4004) explains that products or subcategories still use it.
 			deleteError = errorMessage(e);
 		} finally {
 			deleteBusy = false;
@@ -184,7 +183,6 @@
 		gap: var(--space-3);
 		min-width: 0;
 	}
-	/* A subcategory sits under its parent, past the parent's toggle, with a tree line. */
 	.child .name-cell {
 		position: relative;
 		padding-left: 2.75rem;

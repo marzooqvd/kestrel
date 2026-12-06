@@ -13,7 +13,6 @@ import jakarta.persistence.LockModeType;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
 
-    /** Locked so two concurrent refreshes with one token serialize: the second sees it rotated. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 

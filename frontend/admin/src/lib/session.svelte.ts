@@ -5,7 +5,6 @@ import { isStaff } from './access';
 
 export const session = $state<{ user: User | null }>({ user: null });
 
-// A failed refresh mid-session reports null here, and the root layout's guard sends the user to login.
 api.onAuthChange((user) => {
 	session.user = user && isStaff(user.role) ? user : null;
 });
@@ -20,7 +19,6 @@ export async function restoreSession() {
 	}
 }
 
-/** Signs in, or signs a non-staff account straight back out and reports it as forbidden. */
 export async function signIn(email: string, password: string): Promise<'ok' | 'forbidden'> {
 	const user = await api.login({ email, password });
 	if (isStaff(user.role)) return 'ok';

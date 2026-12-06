@@ -1,6 +1,3 @@
-// Starts the admin dev server, drives it in headless Chromium against the fixture API and writes
-// screenshots/*.png at 1440px (desktop-*) and 768px (tablet-*). Run with `pnpm --filter admin screenshots`,
-// or name shots to take only those: `pnpm --filter admin screenshots products layout`.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -26,7 +23,6 @@ async function signIn(page, email, password) {
 	await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-/** Each shot leaves the page in the state to capture. `modal` captures the viewport only. */
 const shots = [
 	{ name: 'login', signedOut: true, run: (page) => page.goto(`${base}/login`) },
 	{
@@ -61,7 +57,6 @@ const shots = [
 	{
 		name: 'layout',
 		run: async (page) => {
-			// Adding a block selects it, which opens its settings and outlines it in the preview.
 			await page.goto(`${base}/layout`);
 			await page.getByRole('button', { name: 'Rich text' }).click();
 		}

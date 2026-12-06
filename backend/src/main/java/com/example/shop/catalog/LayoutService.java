@@ -7,7 +7,6 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The global product layout, stored in settings.product_layout. */
 @Service
 @RequiredArgsConstructor
 public class LayoutService {

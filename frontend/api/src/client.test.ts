@@ -22,7 +22,6 @@ const unauthorized = () =>
 const serverDown = () =>
 	json(503, { status: 503, title: 'Service Unavailable', detail: 'Try again later', code: 1000, timestamp: '' });
 
-/** A fake backend: protected routes accept only the current access token, refresh rotates it. */
 function fakeBackend({ refresh = 'rotate' as 'rotate' | Response | Error } = {}) {
 	const state = { token: null as string | null, issued: 0 };
 	const requests: { path: string; auth: string | null }[] = [];
@@ -174,7 +173,6 @@ describe('logout', () => {
 });
 
 describe('refresh across tabs', () => {
-	/** One browser cookie jar shared by tabs, and a backend that rotates the refresh cookie and revokes the login on reuse. */
 	function rotatingBackend() {
 		const jar = { cookie: 'c0', valid: 'c0', revoked: false, rotations: 0 };
 		const fetch = vi.fn(async (input: RequestInfo | URL) => {

@@ -11,11 +11,8 @@
 	type Common = {
 		variant?: ButtonVariant;
 		size?: ButtonSize;
-		/** Shows a spinner, keeps the width, and blocks clicks. */
 		loading?: boolean;
-		/** Stretches to the container width. */
 		full?: boolean;
-		/** Square button for a single icon. Prefer IconButton, which also requires a label. */
 		iconOnly?: boolean;
 		children: Snippet;
 	};

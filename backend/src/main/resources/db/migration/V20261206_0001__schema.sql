@@ -17,7 +17,6 @@ CREATE TABLE users (
 );
 CREATE UNIQUE INDEX ux_users_email_active ON users (email) WHERE deleted_at IS NULL;
 
--- Opaque refresh tokens, stored as SHA-256 hex. A family is one login; reusing a rotated token revokes the family.
 CREATE TABLE refresh_tokens (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     user_id uuid NOT NULL REFERENCES users (id),
@@ -31,7 +30,6 @@ CREATE TABLE refresh_tokens (
 CREATE INDEX ix_refresh_tokens_family ON refresh_tokens (family_id);
 CREATE INDEX ix_refresh_tokens_user ON refresh_tokens (user_id);
 
--- Two levels: parent_id NULL is a category, otherwise a subcategory (service rejects deeper nesting).
 CREATE TABLE categories (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     parent_id uuid REFERENCES categories (id),
@@ -119,7 +117,6 @@ CREATE TABLE orders (
 CREATE INDEX ix_orders_user ON orders (user_id, created_at DESC);
 CREATE INDEX ix_orders_status ON orders (status, created_at DESC);
 
--- Line items snapshot name and price so later product edits never rewrite history.
 CREATE TABLE order_items (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     order_id uuid NOT NULL REFERENCES orders (id),
@@ -144,7 +141,6 @@ CREATE TABLE refunds (
 );
 CREATE INDEX ix_refunds_order ON refunds (order_id);
 
--- One row per Stripe event id: the webhook inserts first and skips duplicates, which makes delivery retries no-ops.
 CREATE TABLE stripe_events (
     id varchar(255) PRIMARY KEY,
     type varchar(100) NOT NULL,

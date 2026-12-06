@@ -1,6 +1,3 @@
-// Drives both Svelte apps against the live stack (API :8080, website :5173, admin :5174, stripe listen):
-// an admin layout change shows on the storefront, a customer checks out through the website UI,
-// and the admin refunds that order from the dashboard.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { payStripeCheckout } from './stripe.mjs';
@@ -24,7 +21,6 @@ const adminToken = (await api(ADMIN, 'POST', '/admin-api/auth/login', null, { em
 const email = `ui+${Date.now()}@shop.test`;
 assert.equal((await api(WEB, 'POST', '/api/auth/register', null, { firstName: 'Ui', lastName: 'Test', email, password: 'UiTest123!' })).status, 201);
 
-// A product that follows the global layout, so a global change must reach it.
 const products = (await api(ADMIN, 'GET', '/admin-api/admin/products?active=true&size=100', adminToken)).data.content;
 const product = products.find((p) => !p.layoutOverride && p.stock > 5);
 const original = (await api(ADMIN, 'GET', '/admin-api/admin/settings/product-layout', adminToken)).data;
@@ -37,7 +33,6 @@ try {
   });
   assert.equal(put.status, 200, JSON.stringify(put.data));
 
-  // Admin: sign in through the UI and open the global layout editor.
   const admin = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await admin.goto(`${ADMIN}/login`);
   await admin.getByLabel('Email').fill('admin@shop.test');
@@ -49,7 +44,6 @@ try {
   await shot(admin, 'admin-layout');
   step('admin signs in and sees the edited global layout in the editor preview');
 
-  // Website: sign in, see the admin's banner on the product page, buy it.
   const web = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await web.goto(`${WEB}/login`);
   await web.getByLabel('Email').fill(email);
@@ -79,7 +73,6 @@ try {
   const orderId = new URL(web.url()).searchParams.get('order');
   step('customer checks out through the website and sees the paid confirmation');
 
-  // Admin: refund the order from its detail page; the webhook settles it.
   await admin.goto(`${ADMIN}/orders/${orderId}`);
   await admin.getByRole('button', { name: 'Issue refund' }).click();
   await admin.getByRole('button', { name: /^Refund / }).click();

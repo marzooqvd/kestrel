@@ -9,10 +9,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 
-/**
- * Read-only view of users without User's soft-delete filter, so an order keeps its customer after the account is
- * anonymized and soft-deleted.
- */
 @Entity
 @Immutable
 @Table(name = "users")

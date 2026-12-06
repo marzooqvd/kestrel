@@ -15,7 +15,6 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
-	// Each opening starts from the full remaining amount.
 	$effect(() => {
 		if (!open) return;
 		amount = amountText(order.refundableCents, order.currency);

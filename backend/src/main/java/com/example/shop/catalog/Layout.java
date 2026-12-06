@@ -8,7 +8,6 @@ import java.util.Set;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
 
-/** Product page layout; see "Product page layout" in docs/contract.md. Props stay a raw map so they round-trip untouched. */
 public record Layout(List<Block> blocks) {
     public static final int MAX_BLOCKS = 20;
     private static final Set<String> WIDTHS = Set.of("full", "half");

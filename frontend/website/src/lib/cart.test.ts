@@ -28,7 +28,6 @@ function memoryStorage() {
 
 type Call = { method: string; path: string; body: unknown };
 
-/** The real API client over a fake server that records what it receives. */
 function fakeServer(respond: (call: Call) => { status: number; body?: unknown }) {
 	const calls: Call[] = [];
 	const api = createApiClient({

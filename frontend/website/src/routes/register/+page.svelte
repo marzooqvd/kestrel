@@ -16,7 +16,6 @@
 		busy = true;
 		errors = noErrors;
 		try {
-			// Registering signs in, which merges the guest cart (see state.svelte.ts).
 			await api.register({
 				firstName: text('firstName'),
 				lastName: text('lastName'),

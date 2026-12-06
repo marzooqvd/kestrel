@@ -1,20 +1,14 @@
 import { STORE_CURRENCY, type ProductQuery, type ProductSort } from '@shop/api';
 import { minorDigits } from '@shop/ui/format';
 
-/**
- * The catalog's filter state. Category and subcategory live in the path (/shop/kitchen/serveware),
- * everything else in the query string, so a URL is the whole state: shareable, and back/forward just works.
- */
 export type CatalogFilters = {
 	category: string | null;
 	subcategory: string | null;
 	q: string;
-	/** Whole currency units, as the shopper types them. */
 	minPrice: number | null;
 	maxPrice: number | null;
 	inStock: boolean;
 	sort: ProductSort;
-	/** Zero-based like the API. The URL shows it one-based. */
 	page: number;
 };
 
@@ -53,7 +47,6 @@ export function parseFilters(
 	};
 }
 
-/** The URL for a filter state. Defaults stay out of it, so the plain category link is just /shop/kitchen. */
 export function filtersHref(filters: CatalogFilters): string {
 	let path = '/shop';
 	if (filters.category) path += `/${encodeURIComponent(filters.category)}`;
@@ -69,7 +62,6 @@ export function filtersHref(filters: CatalogFilters): string {
 	return query ? `${path}?${query}` : path;
 }
 
-/** Any change other than paging starts again from the first page. */
 export function withFilters(filters: CatalogFilters, patch: Partial<CatalogFilters>): CatalogFilters {
 	return { ...filters, page: 0, ...patch };
 }

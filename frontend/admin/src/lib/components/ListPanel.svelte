@@ -4,13 +4,11 @@
 	import { Alert, Button, Pagination, Skeleton } from '@shop/ui';
 
 	type Props = {
-		/** The current page; undefined while the first load is in flight. */
 		data: Page<unknown> | undefined;
 		loading: boolean;
 		error: string | null;
 		onretry: () => void;
 		onpage: (page: number) => void;
-		/** Filters above the table. */
 		toolbar?: Snippet;
 		children: Snippet;
 	};

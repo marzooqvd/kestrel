@@ -4,7 +4,6 @@
 
 	type Props = {
 		tone?: Tone;
-		/** A small status dot before the label. */
 		dot?: boolean;
 		size?: 'sm' | 'md';
 		class?: string;

@@ -23,7 +23,6 @@
 
 <div class="k-container page product-page">
 	<Breadcrumbs items={crumbs} class="crumbs" />
-	<!-- The admin-configured layout decides which blocks render and where. -->
 	<ProductLayout
 		{product}
 		related={data.related}

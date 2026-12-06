@@ -13,7 +13,6 @@ import com.example.shop.common.exception.ErrorCode;
 import com.example.shop.payment.PaymentGateway;
 import com.example.shop.payment.PaymentOutcomeUnknownException;
 
-/** Stands in for Stripe and records what the shop sent it. */
 @Primary
 public class FakePaymentGateway implements PaymentGateway {
     public final List<CheckoutRequest> checkouts = new CopyOnWriteArrayList<>();

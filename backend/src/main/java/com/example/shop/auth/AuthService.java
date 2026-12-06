@@ -52,7 +52,6 @@ public class AuthService {
     private final AppProperties props;
     private final PlatformTransactionManager transactionManager;
 
-    /** The response body plus the raw refresh token the controller puts in the cookie. */
     public record Session(AuthResponse response, String refreshToken) {
     }
 

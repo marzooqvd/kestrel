@@ -14,7 +14,6 @@
 		busy = true;
 		error = null;
 		try {
-			// On success the root layout's guard moves on to the requested page.
 			if ((await signIn(email, password)) === 'forbidden') {
 				password = '';
 				error = {

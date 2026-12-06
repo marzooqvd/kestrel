@@ -44,7 +44,6 @@ export class ApiError extends Error {
 		this.problem = problem;
 	}
 
-	/** Validation messages keyed by field name, for wiring into form fields. */
 	get fieldErrors(): Record<string, string> {
 		return Object.fromEntries((this.problem.errors ?? []).map((e) => [e.field, e.message]));
 	}
@@ -107,7 +106,6 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 		return true;
 	}
 
-	/** Every caller during one refresh shares the same in-flight request. */
 	function refresh(): Promise<boolean> {
 		refreshing ??= doRefresh().finally(() => {
 			refreshing = null;
@@ -119,7 +117,6 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 		const token = session?.accessToken;
 		let res = await send(method, path, options, token);
 		if (res.status === 401 && !path.startsWith('/auth/')) {
-			// If another request already refreshed while this one was in flight, retrying is enough.
 			const retry = session?.accessToken !== token || (await refresh());
 			if (retry) res = await send(method, path, options, session?.accessToken);
 		}
@@ -141,7 +138,6 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 	const del = (path: string) => request<void>('DELETE', path);
 
 	return {
-		/** Restores the session from the refresh cookie. Call once on page load. Resolves to null when signed out. */
 		async restoreSession(): Promise<User | null> {
 			await refresh();
 			return session?.user ?? null;
@@ -153,7 +149,6 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 			setSession(null);
 		},
 		getUser: (): User | null => session?.user ?? null,
-		/** Called with the user after every sign-in, refresh and profile update, and with null on sign-out. */
 		onAuthChange(listener: AuthListener): () => void {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
@@ -189,14 +184,12 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 
 		cart: {
 			get: () => get<Cart>('/cart'),
-			/** Quantity 0 removes the line. Over stock is a 409 with code 5001. */
 			setQuantity: (productId: string, quantity: number) =>
 				put<Cart>(`/cart/items/${enc(productId)}`, { quantity }),
 			remove: (productId: string) => request<Cart>('DELETE', `/cart/items/${enc(productId)}`),
 			merge: (items: CartMergeItem[]) => post<Cart>('/cart/merge', { items })
 		},
 
-		/** Creates a pending order and returns the Stripe Checkout URL to redirect to. */
 		checkout: () => post<CheckoutSession>('/checkout'),
 
 		orders: {
@@ -213,7 +206,6 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 				update: (id: string, input: ProductInput) => put<AdminProduct>(`/admin/products/${enc(id)}`, input),
 				delete: (id: string) => del(`/admin/products/${enc(id)}`)
 			},
-			/** Uploads an image and returns its public URL. */
 			upload: (file: Blob) => post<{ url: string }>('/admin/uploads', fileForm(file)),
 			categories: {
 				list: () => get<Category[]>('/admin/categories'),
@@ -272,7 +264,6 @@ async function readProblem(res: Response): Promise<Problem> {
 		const body: unknown = JSON.parse(text);
 		if (body && typeof body === 'object') return { ...fallback, ...body, status: res.status };
 	} catch {
-		// Not JSON, e.g. a proxy error page.
 	}
 	return { ...fallback, detail: text };
 }

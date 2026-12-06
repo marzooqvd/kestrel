@@ -5,7 +5,6 @@
 	import { onMount } from 'svelte';
 	import { addToCart, toggleWishlist, wishlist } from '#lib/state.svelte.ts';
 
-	// The list loads on sign-in; reload it here so another tab's changes show.
 	onMount(() => void wishlist.load().catch(() => {}));
 </script>
 

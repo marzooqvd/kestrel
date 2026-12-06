@@ -29,7 +29,6 @@
 		flex: none;
 		color: var(--tone-solid);
 	}
-	/* The accent banner is the one loud surface in the system: solid rust. */
 	.k-tone-accent {
 		border-color: transparent;
 		background: var(--color-accent);

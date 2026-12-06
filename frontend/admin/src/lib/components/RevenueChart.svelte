@@ -15,7 +15,6 @@
 	const dayLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 	const dayLong = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-	/** Four gridlines at round values: the step is 1, 2, 2.5 or 5 times a power of ten. */
 	const ticks = $derived.by(() => {
 		const max = Math.max(...data.map((d) => d.revenueCents), 100);
 		const raw = max / 4;
@@ -31,7 +30,6 @@
 	const barW = $derived(Math.max(slot - gap, 1));
 	const y = (cents: number) => pad.top + plotH - (cents / top) * plotH;
 
-	/** A bar with 4px rounded top corners, square on the baseline. */
 	function bar(i: number, cents: number): string {
 		const x = pad.left + i * slot + gap / 2;
 		const h = Math.max((cents / top) * plotH, 0);
@@ -61,7 +59,6 @@
 				role="presentation"
 				onpointerenter={() => (active = i)}
 			/>
-			<!-- A label every 7 days, counted back from the latest day so the last bar is always labelled. -->
 			{#if (data.length - 1 - i) % 7 === 0}
 				<text class="axis" x={pad.left + i * slot + slot / 2} y={height - 6} text-anchor="middle">
 					{dayLabel.format(new Date(point.date))}
@@ -80,7 +77,6 @@
 		</div>
 	{/if}
 
-	<!-- A table ignores height, so the visually hidden box wraps it rather than sitting on it. -->
 	<div class="k-sr-only">
 		<table>
 			<caption>Revenue per day, last 30 days</caption>

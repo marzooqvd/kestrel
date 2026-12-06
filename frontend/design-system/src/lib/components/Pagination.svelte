@@ -1,5 +1,4 @@
 <script module lang="ts">
-	/** First, last and the pages next to the current one, with null for a gap. A gap never hides a single page. */
 	function pageWindow(page: number, totalPages: number): (number | null)[] {
 		const shown = [...new Set([0, page - 1, page, page + 1, totalPages - 1])]
 			.filter((p) => p >= 0 && p < totalPages)
@@ -20,7 +19,6 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	type Props = {
-		/** Zero-based, like the API's `page`. */
 		page?: number;
 		totalPages: number;
 		onchange?: (page: number) => void;

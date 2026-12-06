@@ -3,12 +3,10 @@ export type ToastOptions = {
 	title: string;
 	description?: string;
 	tone?: ToastTone;
-	/** Milliseconds before it closes on its own. 0 keeps it until dismissed. */
 	duration?: number;
 };
 export type ToastItem = Required<Omit<ToastOptions, 'description'>> & { id: number; description?: string };
 
-/** The live queue that Toaster renders. One per page, since the module is a singleton. */
 export const toasts: ToastItem[] = $state([]);
 
 let nextId = 0;
@@ -28,7 +26,6 @@ function show(options: ToastOptions): number {
 
 type Shorthand = (title: string, description?: string) => number;
 
-/** Shows a toast. Render one <Toaster /> in the app's root layout. Returns an id for dismissToast. */
 export const toast: ((options: ToastOptions | string) => number) & {
 	success: Shorthand;
 	error: Shorthand;

@@ -23,7 +23,7 @@
 		{ label: 'Shop', href: '/shop' },
 		...(data.category ? [{ label: data.category.name, href: `/shop/${data.category.slug}` }] : []),
 		...(data.subcategory ? [{ label: data.subcategory.name }] : [])
-	]); // Breadcrumbs shows the last one as the current page
+	]);
 	let filtersOpen = $state(false);
 
 	function update(patch: Partial<CatalogFilters>) {

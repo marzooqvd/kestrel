@@ -10,7 +10,6 @@
 	type Props = Omit<HTMLSelectAttributes, 'size' | 'value'> & {
 		options: SelectOption[];
 		value?: string | null;
-		/** An empty first option, shown while nothing is chosen. */
 		placeholder?: string;
 		size?: 'sm' | 'md' | 'lg';
 		invalid?: boolean;

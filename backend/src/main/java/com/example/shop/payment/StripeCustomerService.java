@@ -18,7 +18,6 @@ public class StripeCustomerService {
     private final UserRepository users;
     private final PaymentGateway gateway;
 
-    /** The user's Stripe customer id, creating the customer on first use. */
     @Transactional
     public String ensureCustomerId(UUID userId) {
         User user = users.findById(userId).orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND, "User"));

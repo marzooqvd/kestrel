@@ -6,7 +6,6 @@
 
 	const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
-	// The account layout only renders for a signed-in shopper.
 	const user = $derived(session.user!);
 	let fileInput: HTMLInputElement;
 	let uploading = $state(false);

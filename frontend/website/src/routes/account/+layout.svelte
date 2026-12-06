@@ -29,7 +29,6 @@
 			</ul>
 		</nav>
 		<div class="content">
-			<!-- Sign-out clears the user a moment before navigating away, so pages never render without one. -->
 			{#if session.user}{@render children()}{/if}
 		</div>
 	</div>

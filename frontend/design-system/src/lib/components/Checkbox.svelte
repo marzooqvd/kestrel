@@ -5,7 +5,6 @@
 	type Props = Omit<HTMLInputAttributes, 'type' | 'checked'> & {
 		checked?: boolean;
 		indeterminate?: boolean;
-		/** Smaller second line under the label. */
 		description?: string;
 		children?: Snippet;
 	};

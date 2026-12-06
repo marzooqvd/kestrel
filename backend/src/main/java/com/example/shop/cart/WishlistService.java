@@ -27,7 +27,6 @@ public class WishlistService {
     private final ProductRepository products;
     private final ProductService productService;
 
-    /** Products still for sale, most recently added first. */
     @Transactional(readOnly = true)
     public List<ProductSummary> list(UUID userId) {
         List<UUID> ids = jdbc.sql("SELECT product_id FROM wishlist_items WHERE user_id = ? ORDER BY created_at DESC")

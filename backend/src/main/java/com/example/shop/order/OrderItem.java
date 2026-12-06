@@ -14,7 +14,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** A snapshot of the product at checkout, so later catalog edits never rewrite history. */
 @Entity
 @Table(name = "order_items")
 @Getter
