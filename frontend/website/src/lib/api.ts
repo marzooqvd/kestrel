@@ -9,3 +9,12 @@ export function errorMessage(error: unknown): string {
 }
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
+
+export type FormErrors = { fields: Record<string, string>; message: string };
+export const noErrors: FormErrors = { fields: {}, message: '' };
+
+/** Splits a failed form submit into messages for each field and one for the form when no field explains it. */
+export function formErrors(error: unknown): FormErrors {
+	const fields = error instanceof ApiError ? error.fieldErrors : {};
+	return { fields, message: Object.keys(fields).length ? '' : errorMessage(error) };
+}
