@@ -8,6 +8,46 @@ importers:
 
   .: {}
 
+  admin:
+    dependencies:
+      '@lucide/svelte':
+        specifier: ^1.88.0
+        version: 1.88.0(svelte@5.60.2)
+      '@shop/api':
+        specifier: workspace:*
+        version: link:../api
+      '@shop/ui':
+        specifier: workspace:*
+        version: link:../design-system
+    devDependencies:
+      '@sveltejs/adapter-static':
+        specifier: ^4.0.1
+        version: 4.0.1(@sveltejs/kit@3.5.0(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.60.2)(vite@8.4.1))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.1))
+      '@sveltejs/kit':
+        specifier: ^3.2.0
+        version: 3.5.0(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.60.2)(vite@8.4.1))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.1)
+      '@sveltejs/vite-plugin-svelte':
+        specifier: ^7.3.1
+        version: 7.3.3(svelte@5.60.2)(vite@8.4.1)
+      playwright:
+        specifier: ^1.65.1
+        version: 1.65.2
+      svelte:
+        specifier: ^5.57.3
+        version: 5.60.2
+      svelte-check:
+        specifier: ^4.7.8
+        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.2)(typescript@6.0.3)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.8
+        version: 8.4.1
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.2(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1)
+
   api:
     devDependencies:
       typescript:
@@ -218,6 +258,11 @@ packages:
 
   '@sveltejs/adapter-auto@8.0.1':
     resolution: {integrity: sha512-JXpRDJy/HxzhZsGS68C/SZ8BlndsfcGf/0X73WB05DAQJMR4Vi6k0hBYT+ZPgPxU4L0+G+irAHPN05YNCCGszA==}
+    peerDependencies:
+      '@sveltejs/kit': ^3.0.0-next.0
+
+  '@sveltejs/adapter-static@4.0.1':
+    resolution: {integrity: sha512-svOU1OcBiJ9Kn1cdxHDmJIsBy1/iQe9STPvUFkO2/iinxPFS7r8fc9TiCaWWUgbrE+7ox6Bt4MURv3RPi7sunQ==}
     peerDependencies:
       '@sveltejs/kit': ^3.0.0-next.0
 
@@ -794,6 +839,10 @@ snapshots:
       acorn: 8.19.0
 
   '@sveltejs/adapter-auto@8.0.1(@sveltejs/kit@3.5.0(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.60.2)(vite@8.4.1))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.1))':
+    dependencies:
+      '@sveltejs/kit': 3.5.0(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.60.2)(vite@8.4.1))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.1)
+
+  '@sveltejs/adapter-static@4.0.1(@sveltejs/kit@3.5.0(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.60.2)(vite@8.4.1))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.1))':
     dependencies:
       '@sveltejs/kit': 3.5.0(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.60.2)(vite@8.4.1))(svelte@5.60.2)(typescript@6.0.3)(vite@8.4.1)
 
