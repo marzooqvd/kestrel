@@ -129,6 +129,8 @@ try {
 		await member.page.goto(`${base}/account`);
 		await member.page.getByRole('heading', { name: 'Password' }).waitFor();
 		await capture(member.page, label, 'account');
+		const signOut = await member.page.getByRole('navigation', { name: 'Account sections' }).getByRole('button', { name: 'Sign out' }).boundingBox();
+		assert.ok(signOut.x + signOut.width <= viewport.width, `Sign out ends at ${Math.round(signOut.x + signOut.width)}px, past the ${viewport.width}px viewport`);
 		if (mobile) {
 			await member.page.getByRole('button', { name: 'Menu', exact: true }).click();
 		} else {

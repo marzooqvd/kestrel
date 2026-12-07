@@ -42,8 +42,8 @@
 	}
 	.side ul {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-1);
-		overflow-x: auto;
 		margin-inline: calc(-1 * var(--space-5));
 		padding: var(--space-0-5) var(--space-5);
 		border-bottom: 1px solid var(--color-border-subtle);
