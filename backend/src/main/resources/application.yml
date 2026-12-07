@@ -39,6 +39,9 @@ app:
     secret-key: ${STRIPE_SECRET_KEY}
     publishable-key: ${STRIPE_PUBLISHABLE_KEY}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET}
+    api-base: ${STRIPE_API_BASE:https://api.stripe.com}
+    connect-timeout: ${STRIPE_CONNECT_TIMEOUT:5s}
+    read-timeout: ${STRIPE_READ_TIMEOUT:15s}
   s3:
     endpoint: ${S3_ENDPOINT}
     bucket: ${S3_BUCKET}

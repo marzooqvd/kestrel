@@ -38,11 +38,16 @@ public class StripePaymentGateway implements PaymentGateway {
 
     @Autowired
     public StripePaymentGateway(AppProperties props) {
-        this(new StripeClient(props.stripe().secretKey()));
+        this(props.stripe());
     }
 
-    StripePaymentGateway(StripeClient stripe) {
-        this.stripe = stripe;
+    StripePaymentGateway(AppProperties.Stripe config) {
+        this.stripe = StripeClient.builder()
+                .setApiKey(config.secretKey())
+                .setApiBase(config.apiBase().toString())
+                .setConnectTimeout(Math.toIntExact(config.connectTimeout().toMillis()))
+                .setReadTimeout(Math.toIntExact(config.readTimeout().toMillis()))
+                .build();
     }
 
     @FunctionalInterface

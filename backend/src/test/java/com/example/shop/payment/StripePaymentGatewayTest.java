@@ -2,26 +2,31 @@ package com.example.shop.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
 import com.example.shop.payment.PaymentGateway.CheckoutLine;
 import com.example.shop.payment.PaymentGateway.CheckoutRequest;
-import com.stripe.StripeClient;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -36,6 +41,7 @@ class StripePaymentGatewayTest {
 
     private final Map<String, Reply> replies = new ConcurrentHashMap<>();
     private final List<Received> received = new CopyOnWriteArrayList<>();
+    private final CountDownLatch testEnded = new CountDownLatch(1);
     private HttpServer stripe;
     private StripePaymentGateway gateway;
 
@@ -44,11 +50,12 @@ class StripePaymentGatewayTest {
         stripe = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         stripe.createContext("/", this::answer);
         stripe.start();
-        gateway = gateway("http://localhost:" + stripe.getAddress().getPort(), 5_000);
+        gateway = gateway(fakeStripeBase(), Duration.ofSeconds(5));
     }
 
     @AfterEach
     void stopFakeStripe() {
+        testEnded.countDown();
         stripe.stop(0);
     }
 
@@ -70,9 +77,21 @@ class StripePaymentGatewayTest {
                 {"error": {"type": "%s", "code": %s, "message": "test"}}""".formatted(type, code == null ? "null" : "\"" + code + "\"");
     }
 
-    private StripePaymentGateway gateway(String apiBase, int readTimeoutMillis) {
-        return new StripePaymentGateway(StripeClient.builder().setApiKey("sk_test_fake").setApiBase(apiBase)
-                .setReadTimeout(readTimeoutMillis).build());
+    private String fakeStripeBase() {
+        return "http://localhost:" + stripe.getAddress().getPort();
+    }
+
+    private static StripePaymentGateway gateway(String apiBase, Duration readTimeout) {
+        return new StripePaymentGateway(new AppProperties.Stripe("sk_test_fake", "pk_test_fake", "whsec_fake",
+                URI.create(apiBase), Duration.ofSeconds(1), readTimeout));
+    }
+
+    @Test
+    void callsGoToTheConfiguredApiBase() {
+        replies.put("POST /v1/customers", new Reply(200, "{\"id\": \"cus_1\", \"object\": \"customer\"}"));
+
+        assertThat(gateway.createCustomer(REFUND_ID, "sara@example.com", "Sara Ali")).isEqualTo("cus_1");
+        assertThat(received).extracting(Received::path).containsExactly("/v1/customers");
     }
 
     @Test
@@ -94,20 +113,21 @@ class StripePaymentGatewayTest {
     }
 
     @Test
-    void aRefundWithoutAnAnswerHasAnUnknownOutcome() {
+    void aRefundWhoseAnswerStallsPastTheReadTimeoutHasAnUnknownOutcome() {
         stripe.removeContext("/");
         stripe.createContext("/", exchange -> {
             try {
-                Thread.sleep(2_000);
+                testEnded.await(10, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
             exchange.close();
         });
+        StripePaymentGateway impatient = gateway(fakeStripeBase(), Duration.ofMillis(200));
 
-        assertThatThrownBy(() -> gateway("http://localhost:" + stripe.getAddress().getPort(), 200)
-                .createRefund("pi_1", 2_500, REFUND_ID)).isInstanceOf(PaymentOutcomeUnknownException.class);
-        assertThatThrownBy(() -> gateway("http://localhost:1", 200).createRefund("pi_1", 2_500, REFUND_ID))
+        assertTimeoutPreemptively(Duration.ofSeconds(3), () -> assertThatThrownBy(
+                () -> impatient.createRefund("pi_1", 2_500, REFUND_ID)).isInstanceOf(PaymentOutcomeUnknownException.class));
+        assertThatThrownBy(() -> gateway("http://localhost:1", Duration.ofMillis(200)).createRefund("pi_1", 2_500, REFUND_ID))
                 .isInstanceOf(PaymentOutcomeUnknownException.class);
     }
 

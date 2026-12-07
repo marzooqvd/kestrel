@@ -2,6 +2,8 @@ package com.example.shop.common.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URI;
+import java.time.Duration;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,15 @@ class AppPropertiesTest {
     @Test
     void theTestProfileStarts() {
         testProfile.run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void stripeDefaultsToItsLiveApiWithAFifteenSecondReadTimeout() {
+        testProfile.run(context -> {
+            AppProperties.Stripe stripe = context.getBean(AppProperties.class).stripe();
+            assertThat(stripe.apiBase()).isEqualTo(URI.create("https://api.stripe.com"));
+            assertThat(stripe.readTimeout()).isEqualTo(Duration.ofSeconds(15));
+        });
     }
 
     @Test

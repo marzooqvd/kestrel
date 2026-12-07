@@ -32,7 +32,10 @@ public record AppProperties(
     public record Stripe(
             @NotBlank @Pattern(regexp = NO_WHITESPACE) String secretKey,
             @NotBlank @Pattern(regexp = NO_WHITESPACE) String publishableKey,
-            @NotBlank @Pattern(regexp = NO_WHITESPACE) String webhookSecret) {
+            @NotBlank @Pattern(regexp = NO_WHITESPACE) String webhookSecret,
+            @NotNull URI apiBase,
+            @NotNull Duration connectTimeout,
+            @NotNull Duration readTimeout) {
         private static final String NO_WHITESPACE = "\\S+";
     }
 
