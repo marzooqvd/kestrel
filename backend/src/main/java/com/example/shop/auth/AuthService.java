@@ -29,6 +29,9 @@ import com.example.shop.auth.AuthDtos.RegisterRequest;
 import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
+import com.example.shop.common.ratelimit.RateLimit;
+import com.example.shop.common.ratelimit.RateLimiter;
+import com.example.shop.common.utils.EmailUtils;
 import com.example.shop.user.User;
 import com.example.shop.user.UserRepository;
 import com.example.shop.user.UserResponse;
@@ -51,6 +54,7 @@ public class AuthService {
     private final JwtEncoder jwtEncoder;
     private final AppProperties props;
     private final PlatformTransactionManager transactionManager;
+    private final RateLimiter rateLimiter;
 
     public record Session(AuthResponse response, String refreshToken) {
     }
@@ -67,9 +71,14 @@ public class AuthService {
 
     @Transactional
     public Session login(LoginRequest request) {
+        String email = EmailUtils.normalize(request.email());
+        rateLimiter.requireUnderLimit(RateLimit.FAILED_LOGIN_PER_EMAIL, email);
         User user = users.findByEmail(request.email())
                 .filter(u -> u.getPasswordHash() != null && passwordEncoder.matches(request.password(), u.getPasswordHash()))
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
+                .orElseThrow(() -> {
+                    rateLimiter.acquire(RateLimit.FAILED_LOGIN_PER_EMAIL, email);
+                    return new AppException(ErrorCode.INVALID_CREDENTIALS);
+                });
         if (!user.isActive()) {
             throw new AppException(ErrorCode.ACCOUNT_DISABLED);
         }

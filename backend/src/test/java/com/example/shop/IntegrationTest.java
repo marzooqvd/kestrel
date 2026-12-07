@@ -5,9 +5,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,10 +36,10 @@ import com.example.shop.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
 import com.stripe.net.Webhook;
 
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, LocalStackConfiguration.class, FakePaymentGateway.class })
+@Import({ TestcontainersConfiguration.class, LocalStackConfiguration.class, FakePaymentGateway.class, TestClock.class })
 public abstract class IntegrationTest {
     protected static final String PASSWORD = "Password123!";
 
@@ -46,6 +48,9 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected FakePaymentGateway stripe;
+
+    @Autowired
+    protected TestClock clock;
 
     @MockitoSpyBean
     protected StorageService storage;
@@ -64,6 +69,11 @@ public abstract class IntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @BeforeEach
+    void passEveryRateLimitWindow() {
+        clock.advance(Duration.ofDays(1));
+    }
 
     protected record Login(UUID userId, String email, String accessToken, String refreshToken) {
         public <B extends AbstractMockHttpServletRequestBuilder<B>> B auth(B request) {

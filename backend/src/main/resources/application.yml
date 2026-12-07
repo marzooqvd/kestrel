@@ -23,6 +23,7 @@ spring:
       max-request-size: 6MB
 
 server:
+  forward-headers-strategy: native
   servlet:
     context-path: /api
 
@@ -31,6 +32,16 @@ app:
   cors-origins: http://localhost:5173,http://localhost:5174
   store-currency: usd
   refund-retry-interval: PT1M
+  rate-limits:
+    login-per-ip: { limit: 20, window: 1m }
+    failed-login-per-email: { limit: 5, window: 15m }
+    register-per-ip: { limit: 10, window: 10m }
+    refresh-per-ip: { limit: 60, window: 1m }
+    password-change-per-user: { limit: 5, window: 15m }
+    checkout-per-user: { limit: 10, window: 1m }
+    data-request-per-user: { limit: 5, window: 1h }
+    upload-per-user: { limit: 20, window: 10m }
+    api-per-ip: { limit: 300, window: 1m }
   jwt:
     access-token-secret: ${JWT_ACCESS_SECRET}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
@@ -39,6 +50,9 @@ app:
     secret-key: ${STRIPE_SECRET_KEY}
     publishable-key: ${STRIPE_PUBLISHABLE_KEY}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET}
+    api-base: ${STRIPE_API_BASE:https://api.stripe.com}
+    connect-timeout: ${STRIPE_CONNECT_TIMEOUT:5s}
+    read-timeout: ${STRIPE_READ_TIMEOUT:15s}
   s3:
     endpoint: ${S3_ENDPOINT}
     bucket: ${S3_BUCKET}

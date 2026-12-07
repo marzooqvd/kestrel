@@ -88,7 +88,15 @@ Both e2e runs need the whole stack from "Run it". They drive installed Google Ch
 3. `checkout.session.completed` marks the order `PAID`, saves the shipping address, and clears the cart. A payment that arrives for an order that is no longer payable is refunded in full automatically.
 4. An admin refund is saved as `PENDING` before Stripe is called. If Stripe rejects it, it becomes `FAILED`. If the outcome is unknown (a timeout), it stays `PENDING`, and a job retries it every minute with the same idempotency key. `charge.refunded` and `refund.updated` settle it, and the order becomes `PARTIALLY_REFUNDED` or `REFUNDED`.
 
+The Stripe client reads `app.stripe.api-base` (`STRIPE_API_BASE`, default `https://api.stripe.com`), `app.stripe.connect-timeout` (`STRIPE_CONNECT_TIMEOUT`, default `5s`) and `app.stripe.read-timeout` (`STRIPE_READ_TIMEOUT`, default `15s`), and it never retries on its own. An e2e run can point the base at a fault-injecting proxy in front of Stripe. A response slower than the read timeout counts as an unknown outcome, which for a refund is step 4.
+
 The webhook records each Stripe event id before it acts, so a redelivered event changes nothing. Each status change checks the current status first, so events that arrive out of order end in the same state.
+
+## Rate limits
+
+Every request counts against a per-IP limit, and costly actions also count per user or per email: login, failed logins, registration, refresh, password change, checkout, data requests and uploads. Over a limit the API answers 429 with code 1007 and a `Retry-After` header. The Stripe webhook and `/actuator/health` are never limited. `docs/contract.md` lists every limit and its `app.rate-limits` key.
+
+The API takes the client IP from `X-Forwarded-For` only when the request comes from loopback or a private-range proxy. Both Vite dev proxies send it. An e2e run on the same machine can send `X-Forwarded-For: 203.0.113.N` to act as many clients.
 
 ## Demo limits
 
@@ -97,3 +105,4 @@ These are deliberate shortcuts for a local demo. Change them before any real dep
 - The seeder creates the accounts above on an empty database unless the `prod` Spring profile is active.
 - The admin app reaches the API through the Vite dev proxy at `/admin-api`. A production build needs the same path routed by a reverse proxy.
 - A stuck Stripe 5xx on a refund is cached under its idempotency key for 24 hours, so that refund stays `PENDING` until a webhook settles it or the key expires.
+- Rate limits are counted in memory, so each API instance keeps its own counts. Several instances would need a shared store, such as Redis, to enforce one limit across them.

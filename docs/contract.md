@@ -7,8 +7,8 @@ The backend, the website and the admin panel all build against this file. Change
 | Piece | Port | Notes |
 | --- | --- | --- |
 | Spring Boot API | 8080 | `server.servlet.context-path: /api` |
-| Website (SvelteKit SPA) | 5173 | Vite proxy `/api` → `http://localhost:8080` |
-| Admin (SvelteKit SPA) | 5174 | Vite proxy `/admin-api` → `http://localhost:8080/api`, with `cookiePathRewrite: { '/api/auth': '/admin-api/auth' }` so the admin and website refresh cookies never overwrite each other on `localhost` |
+| Website (SvelteKit SPA) | 5173 | Vite proxy `/api` → `http://localhost:8080` with `xfwd: true`, so the API sees the browser's address in `X-Forwarded-For` |
+| Admin (SvelteKit SPA) | 5174 | Vite proxy `/admin-api` → `http://localhost:8080/api` with `xfwd: true`, and `cookiePathRewrite: { '/api/auth': '/admin-api/auth' }` so the admin and website refresh cookies never overwrite each other on `localhost` |
 | Postgres | 5433 | docker compose |
 | LocalStack S3 | 4567 | bucket `shop-media`; `public/*` is world-readable, `exports/*` is private (presigned URLs) |
 
@@ -46,6 +46,32 @@ type Problem = { status: number; title: string; detail: string; code: number; ti
 ```
 
 Code ranges: 1xxx general, 2xxx auth, 3xxx user, 4xxx catalog, 5xxx cart/wishlist, 6xxx checkout/orders/refunds.
+
+A request over a rate limit gets 429 with code 1007 and a `Retry-After` header. See Rate limits.
+
+## Rate limits
+
+The API counts requests in fixed windows kept in memory. A window starts with the first request it counts and runs its full length. Every request counts against one per-IP limit. A signed-in user's request to an endpoint in the per-user rows also counts against that user's limit. Rejected requests count as well, but they never extend a window. `POST /webhooks/stripe` and `/actuator/health` are never limited.
+
+| Limit | Requests | Counted per | Default | `app.rate-limits` key |
+| --- | --- | --- | --- | --- |
+| Login | `POST /auth/login` | IP | 20 per minute | `login-per-ip` |
+| Failed login | `POST /auth/login` with a wrong email or password | email, trimmed and lowercased | 5 per 15 minutes | `failed-login-per-email` |
+| Register | `POST /auth/register` | IP | 10 per 10 minutes | `register-per-ip` |
+| Refresh | `POST /auth/refresh` | IP | 60 per minute | `refresh-per-ip` |
+| Everything else | any other request | IP | 300 per minute | `api-per-ip` |
+| Password change | `POST /me/password` | user | 5 per 15 minutes | `password-change-per-user` |
+| Checkout | `POST /checkout` | user | 10 per minute | `checkout-per-user` |
+| Data requests | `POST /me/data-requests` | user | 5 per hour | `data-request-per-user` |
+| Uploads | `PUT /me/avatar` and `POST /admin/uploads`, one shared count | user | 20 per 10 minutes | `upload-per-user` |
+
+Each key takes `{ limit, window }`, for example `login-per-ip: { limit: 20, window: 1m }`.
+
+Once an email has 5 failed logins in its window, every login for that email answers 429 until the window ends. That holds for the right password too, and from any IP.
+
+Over a limit the response is 429 with the usual `Problem` body (`status: 429`, `title: "Too Many Requests"`, `detail: "Too many requests"`, `code: 1007`) and `Retry-After: <seconds>`, the time left in the window rounded up to whole seconds.
+
+The client IP is the TCP peer address. With `server.forward-headers-strategy: native`, Tomcat replaces it with the `X-Forwarded-For` client only when the peer is an internal proxy: loopback, `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `100.64/10`, `fc00::/7` or `fe80::/10`. A caller on loopback, such as an e2e run, can send `X-Forwarded-For: 203.0.113.7` to count as a separate client. A request whose bearer token is invalid or expired is answered 401 before it is counted.
 
 ## Shared shapes
 
