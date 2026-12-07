@@ -80,6 +80,22 @@ class RateLimitIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void failedLoginsLockTheEmailEvenAgainstTheRightPasswordUntilTheWindowEnds() throws Exception {
+        Login customer = signUp(UserRole.CUSTOMER);
+        Login other = signUp(UserRole.CUSTOMER);
+        for (int attempt = 0; attempt < 5; attempt++) {
+            mvc.perform(loginAs(customer.email().toUpperCase(), "wrong-password").with(from("203.0.113.17")))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        assertTooManyRequests(mvc.perform(loginAs(customer.email(), PASSWORD).with(from("203.0.113.18"))), 900);
+        mvc.perform(loginAs(other.email(), PASSWORD).with(from("203.0.113.17"))).andExpect(status().isOk());
+
+        clock.advance(Duration.ofMinutes(15));
+        mvc.perform(loginAs(customer.email(), PASSWORD).with(from("203.0.113.18"))).andExpect(status().isOk());
+    }
+
+    @Test
     void registrationsAreLimitedPerIp() throws Exception {
         for (int attempt = 0; attempt < 10; attempt++) {
             mvc.perform(register().with(from("203.0.113.3"))).andExpect(status().isCreated());

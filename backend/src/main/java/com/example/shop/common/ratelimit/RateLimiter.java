@@ -50,6 +50,14 @@ public class RateLimiter {
         }
     }
 
+    public void requireUnderLimit(RateLimit limit, String subject) {
+        Instant now = clock.instant();
+        Window window = windows.get(new Bucket(limit, subject));
+        if (window != null && !window.endedBy(now) && window.hits() >= rules.get(limit).limit()) {
+            throw new TooManyRequestsException(Duration.between(now, window.endsAt()));
+        }
+    }
+
     @Scheduled(fixedRate = 1, timeUnit = TimeUnit.MINUTES)
     void evictEndedWindows() {
         Instant now = clock.instant();
