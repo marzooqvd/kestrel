@@ -17,6 +17,7 @@ import com.example.shop.auth.AuthDtos.LoginRequest;
 import com.example.shop.auth.AuthDtos.RegisterRequest;
 import com.example.shop.common.config.AppProperties;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -31,37 +32,37 @@ public class AuthController {
     private final AppProperties props;
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return withCookie(HttpStatus.CREATED, authService.register(request));
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
+        return withCookie(http, HttpStatus.CREATED, authService.register(request));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return withCookie(HttpStatus.OK, authService.login(request));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return withCookie(http, HttpStatus.OK, authService.login(request));
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<AuthResponse> refresh(@CookieValue(name = COOKIE, required = false) String token) {
+    public ResponseEntity<AuthResponse> refresh(@CookieValue(name = COOKIE, required = false) String token, HttpServletRequest http) {
         if (token == null) {
             return ResponseEntity.noContent().build();
         }
-        return withCookie(HttpStatus.OK, authService.refresh(token));
+        return withCookie(http, HttpStatus.OK, authService.refresh(token));
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@CookieValue(name = COOKIE, required = false) String token) {
+    public ResponseEntity<Void> logout(@CookieValue(name = COOKIE, required = false) String token, HttpServletRequest http) {
         authService.logout(token);
-        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).build();
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie(http, "", Duration.ZERO)).build();
     }
 
-    private ResponseEntity<AuthResponse> withCookie(HttpStatus status, AuthService.Session session) {
+    private ResponseEntity<AuthResponse> withCookie(HttpServletRequest http, HttpStatus status, AuthService.Session session) {
         return ResponseEntity.status(status)
-                .header(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), props.jwt().refreshTokenTtl()))
+                .header(HttpHeaders.SET_COOKIE, cookie(http, session.refreshToken(), props.jwt().refreshTokenTtl()))
                 .body(session.response());
     }
 
-    private static String cookie(String value, Duration maxAge) {
-        return ResponseCookie.from(COOKIE, value).httpOnly(true).secure(true).sameSite("Strict").path(COOKIE_PATH).maxAge(maxAge)
-                .build().toString();
+    private static String cookie(HttpServletRequest http, String value, Duration maxAge) {
+        return ResponseCookie.from(COOKIE, value).httpOnly(true).secure(http.isSecure()).sameSite("Strict").path(COOKIE_PATH)
+                .maxAge(maxAge).build().toString();
     }
 }

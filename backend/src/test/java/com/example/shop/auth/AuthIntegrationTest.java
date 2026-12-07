@@ -8,7 +8,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
@@ -20,6 +26,10 @@ import com.example.shop.user.UserRole;
 import jakarta.servlet.http.Cookie;
 
 class AuthIntegrationTest extends IntegrationTest {
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+
+    @LocalServerPort
+    private int port;
 
     private ResultActions refresh(String token) throws Exception {
         return mvc.perform(post("/auth/refresh").cookie(new Cookie("refresh_token", token)));
@@ -38,10 +48,36 @@ class AuthIntegrationTest extends IntegrationTest {
                 .andReturn();
 
         String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
-        assertThat(setCookie).contains("refresh_token=", "HttpOnly", "Secure", "SameSite=Strict", "Path=/api/auth");
+        assertThat(setCookie).contains("refresh_token=", "HttpOnly", "SameSite=Strict", "Path=/api/auth");
 
         Login login = toLogin(result, email);
         mvc.perform(login.auth(get("/admin/stats"))).andExpect(status().isForbidden());
+    }
+
+    private String refreshCookieFromLoginOverHttp(Login user, String forwardedProto) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/login"))
+                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"email": "%s", "password": "%s"}""".formatted(user.email(), PASSWORD)));
+        if (forwardedProto != null) {
+            request.header("X-Forwarded-Proto", forwardedProto);
+        }
+        HttpResponse<String> response = HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        return response.headers().firstValue(HttpHeaders.SET_COOKIE).orElseThrow();
+    }
+
+    @Test
+    void theRefreshCookieIsSecureOnlyWhenTheRequestReachedTheApiOverHttps() throws Exception {
+        Login user = signUp(UserRole.CUSTOMER);
+
+        assertThat(refreshCookieFromLoginOverHttp(user, null)).contains("refresh_token=", "HttpOnly").doesNotContain("; Secure");
+        assertThat(refreshCookieFromLoginOverHttp(user, "http")).doesNotContain("; Secure");
+        assertThat(refreshCookieFromLoginOverHttp(user, "https")).contains("refresh_token=", "HttpOnly", "; Secure");
+        mvc.perform(post("/auth/logout").secure(true).cookie(new Cookie("refresh_token", user.refreshToken())))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("; Secure")));
+        mvc.perform(post("/auth/logout").cookie(new Cookie("refresh_token", user.refreshToken())))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("; Secure"))));
     }
 
     @Test
