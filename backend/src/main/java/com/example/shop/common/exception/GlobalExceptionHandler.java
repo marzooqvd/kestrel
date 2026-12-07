@@ -18,6 +18,8 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.example.shop.common.ratelimit.TooManyRequestsException;
+
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -40,6 +42,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             log.debug("AppException {}: {}", errorCode.getCode(), ex.getMessage());
         }
         return problem(errorCode, ex.getMessage());
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(ex.getErrorCode().getStatus())
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()))
+                .body(problem(ex.getErrorCode(), ex.getMessage()));
     }
 
     @ExceptionHandler(AuthenticationException.class)

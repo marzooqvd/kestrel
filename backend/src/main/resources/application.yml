@@ -23,6 +23,7 @@ spring:
       max-request-size: 6MB
 
 server:
+  forward-headers-strategy: native
   servlet:
     context-path: /api
 
@@ -31,6 +32,16 @@ app:
   cors-origins: http://localhost:5173,http://localhost:5174
   store-currency: usd
   refund-retry-interval: PT1M
+  rate-limits:
+    login-per-ip: { limit: 20, window: 1m }
+    failed-login-per-email: { limit: 5, window: 15m }
+    register-per-ip: { limit: 10, window: 10m }
+    refresh-per-ip: { limit: 60, window: 1m }
+    password-change-per-user: { limit: 5, window: 15m }
+    checkout-per-user: { limit: 10, window: 1m }
+    data-request-per-user: { limit: 5, window: 1h }
+    upload-per-user: { limit: 20, window: 10m }
+    api-per-ip: { limit: 300, window: 1m }
   jwt:
     access-token-secret: ${JWT_ACCESS_SECRET}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}

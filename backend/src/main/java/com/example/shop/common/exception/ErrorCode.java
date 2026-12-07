@@ -15,6 +15,7 @@ public enum ErrorCode {
     ROUTE_NOT_FOUND(1004, HttpStatus.NOT_FOUND, "Route not found"),
     METHOD_NOT_ALLOWED(1005, HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed"),
     INVALID_FILE(1006, HttpStatus.BAD_REQUEST, "%s"),
+    TOO_MANY_REQUESTS(1007, HttpStatus.TOO_MANY_REQUESTS, "Too many requests"),
 
     INVALID_CREDENTIALS(2001, HttpStatus.UNAUTHORIZED, "Invalid email or password"),
     UNAUTHENTICATED(2002, HttpStatus.UNAUTHORIZED, "Authentication required"),
