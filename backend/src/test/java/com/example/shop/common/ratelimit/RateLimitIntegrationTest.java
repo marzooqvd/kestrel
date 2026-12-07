@@ -2,6 +2,7 @@ package com.example.shop.common.ratelimit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -18,12 +19,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.example.shop.IntegrationTest;
+import com.example.shop.user.UserRole;
 import com.jayway.jsonpath.JsonPath;
 
 class RateLimitIntegrationTest extends IntegrationTest {
@@ -120,6 +124,71 @@ class RateLimitIntegrationTest extends IntegrationTest {
         stripeEvent("evt_" + UUID.randomUUID(), "customer.created", "{\"id\": \"cus_1\", \"object\": \"customer\"}")
                 .andExpect(status().isOk());
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    }
+
+    private static MockHttpServletRequestBuilder changePassword(Login login, String currentPassword) {
+        return login.auth(post("/me/password")).contentType(MediaType.APPLICATION_JSON).content("""
+                {"currentPassword": "%s", "newPassword": "brand-new-password"}""".formatted(currentPassword));
+    }
+
+    @Test
+    void passwordChangesAreLimitedPerUser() throws Exception {
+        Login customer = signUp(UserRole.CUSTOMER);
+        for (int attempt = 0; attempt < 5; attempt++) {
+            mvc.perform(changePassword(customer, "wrong-password").with(from("203.0.113.9"))).andExpect(status().isBadRequest());
+        }
+
+        assertTooManyRequests(mvc.perform(changePassword(customer, PASSWORD).with(from("203.0.113.10"))), 900);
+        Login other = signUp(UserRole.CUSTOMER);
+        mvc.perform(changePassword(other, PASSWORD).with(from("203.0.113.9"))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void checkoutsAreLimitedPerUser() throws Exception {
+        Login customer = signUp(UserRole.CUSTOMER);
+        for (int attempt = 0; attempt < 10; attempt++) {
+            mvc.perform(customer.auth(post("/checkout")).with(from("203.0.113.11"))).andExpect(status().isConflict());
+        }
+
+        assertTooManyRequests(mvc.perform(customer.auth(post("/checkout")).with(from("203.0.113.12"))), 60);
+        Login other = signUp(UserRole.CUSTOMER);
+        mvc.perform(other.auth(post("/checkout")).with(from("203.0.113.11"))).andExpect(status().isConflict());
+    }
+
+    private static MockHttpServletRequestBuilder requestExport(Login login) {
+        return login.auth(post("/me/data-requests")).contentType(MediaType.APPLICATION_JSON).content("{\"type\": \"EXPORT\"}");
+    }
+
+    @Test
+    void dataRequestsAreLimitedPerUser() throws Exception {
+        Login customer = signUp(UserRole.CUSTOMER);
+        for (int attempt = 0; attempt < 5; attempt++) {
+            mvc.perform(requestExport(customer).with(from("203.0.113.13"))).andExpect(status().isAccepted());
+        }
+
+        assertTooManyRequests(mvc.perform(requestExport(customer).with(from("203.0.113.14"))), 3600);
+        Login other = signUp(UserRole.CUSTOMER);
+        mvc.perform(requestExport(other).with(from("203.0.113.13"))).andExpect(status().isAccepted());
+    }
+
+    private static MockMultipartFile notAnImage() {
+        return new MockMultipartFile("file", "notes.png", "image/png", "plain text".getBytes());
+    }
+
+    @Test
+    void avatarAndAdminUploadsShareOneLimitPerUser() throws Exception {
+        Login admin = signUp(UserRole.ADMIN);
+        for (int upload = 0; upload < 10; upload++) {
+            mvc.perform(admin.auth(multipart(HttpMethod.PUT, "/me/avatar").file(notAnImage())).with(from("203.0.113.15")))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(admin.auth(multipart("/admin/uploads").file(notAnImage())).with(from("203.0.113.15")))
+                    .andExpect(status().isBadRequest());
+        }
+
+        assertTooManyRequests(mvc.perform(admin.auth(multipart("/admin/uploads").file(notAnImage())).with(from("203.0.113.16"))), 600);
+        Login otherAdmin = signUp(UserRole.ADMIN);
+        mvc.perform(otherAdmin.auth(multipart(HttpMethod.PUT, "/me/avatar").file(notAnImage())).with(from("203.0.113.15")))
+                .andExpect(status().isBadRequest());
     }
 
     private HttpResponse<String> loginOverHttp(String forwardedFor) throws Exception {

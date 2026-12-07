@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.http.HttpMethod;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -28,6 +30,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
             pathPattern(HttpMethod.POST, "/auth/register"), RateLimit.REGISTER_PER_IP,
             pathPattern(HttpMethod.POST, "/auth/refresh"), RateLimit.REFRESH_PER_IP);
 
+    private static final Map<RequestMatcher, RateLimit> PER_USER = Map.of(
+            pathPattern(HttpMethod.POST, "/me/password"), RateLimit.PASSWORD_CHANGE_PER_USER,
+            pathPattern(HttpMethod.POST, "/checkout"), RateLimit.CHECKOUT_PER_USER,
+            pathPattern(HttpMethod.POST, "/me/data-requests"), RateLimit.DATA_REQUEST_PER_USER,
+            pathPattern(HttpMethod.PUT, "/me/avatar"), RateLimit.UPLOAD_PER_USER,
+            pathPattern(HttpMethod.POST, "/admin/uploads"), RateLimit.UPLOAD_PER_USER);
+
     private final RateLimiter limiter;
     private final HandlerExceptionResolver resolver;
 
@@ -41,6 +50,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         try {
             limiter.acquire(limitFor(PER_IP, request).orElse(RateLimit.API_PER_IP), request.getRemoteAddr());
+            if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken user) {
+                limitFor(PER_USER, request).ifPresent(limit -> limiter.acquire(limit, user.getName()));
+            }
         } catch (TooManyRequestsException e) {
             resolver.resolveException(request, response, null, e);
             return;
