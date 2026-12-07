@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -190,6 +192,21 @@ class CatalogIntegrationTest extends IntegrationTest {
         mvc.perform(manager.auth(delete("/admin/categories/{id}", empty.id()))).andExpect(status().isNoContent());
         String tree = json(mvc.perform(manager.auth(get("/admin/categories"))).andReturn());
         assertThat(tree).doesNotContain(empty.id());
+    }
+
+    @Test
+    void simultaneousCreatesWithOneSlugKeepOneAndAnswerTheRestWithAConflict() throws Exception {
+        String categoryName = unique("Garden");
+        var categories = concurrently(IntStream.range(0, 8).mapToObj(i -> manager.auth(post("/admin/categories"))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name": "%s", "parentId": null}""".formatted(categoryName))).toList());
+        assertThat(tally(categories)).isEqualTo(Map.of("201", 1L, "409 code 4001", 7L));
+
+        Cat top = category(unique("Sheds"), null, 0);
+        String productName = unique("Rake");
+        var products = concurrently(IntStream.range(0, 8).mapToObj(i -> manager.auth(post("/admin/products"))
+                .contentType(MediaType.APPLICATION_JSON).content(productJson(productName, 900, 3, top.id(), true, "Rakes"))).toList());
+        assertThat(tally(products)).isEqualTo(Map.of("201", 1L, "409 code 4001", 7L));
     }
 
     @Test

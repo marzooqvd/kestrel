@@ -7,7 +7,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +32,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
@@ -161,6 +172,33 @@ public abstract class IntegrationTest {
         return mvc.perform(post("/webhooks/stripe").contentType(MediaType.APPLICATION_JSON)
                 .header("Stripe-Signature", "t=" + timestamp + ",v1=" + signature)
                 .content(payload));
+    }
+
+    protected List<MvcResult> concurrently(List<? extends RequestBuilder> requests) throws Exception {
+        CyclicBarrier start = new CyclicBarrier(requests.size());
+        try (ExecutorService pool = Executors.newFixedThreadPool(requests.size())) {
+            List<Future<MvcResult>> pending = new ArrayList<>();
+            for (RequestBuilder request : requests) {
+                pending.add(pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(request).andReturn();
+                }));
+            }
+            List<MvcResult> results = new ArrayList<>();
+            for (Future<MvcResult> result : pending) {
+                results.add(result.get(60, TimeUnit.SECONDS));
+            }
+            return results;
+        }
+    }
+
+    protected static Map<String, Long> tally(List<MvcResult> results) throws Exception {
+        List<String> outcomes = new ArrayList<>();
+        for (MvcResult result : results) {
+            int status = result.getResponse().getStatus();
+            outcomes.add(status < 400 ? Integer.toString(status) : status + " code " + JsonPath.read(json(result), "$.code"));
+        }
+        return outcomes.stream().collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
     }
 
     protected static String json(MvcResult result) throws Exception {

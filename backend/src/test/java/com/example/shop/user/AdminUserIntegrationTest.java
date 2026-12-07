@@ -6,6 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -46,6 +51,17 @@ class AdminUserIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].email").value(email));
         login(email, "longenough");
+    }
+
+    @Test
+    void simultaneousStaffCreationsWithOneEmailCreateOneAccount() throws Exception {
+        String email = unique("staff") + "@example.com";
+        var results = concurrently(IntStream.range(0, 6).mapToObj(i -> admin.auth(post("/admin/users"))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"firstName": "Zara", "lastName": "Staff", "email": "%s", "password": "longenough", "role": "MANAGER"}"""
+                        .formatted(email))).toList());
+
+        assertThat(tally(results)).isEqualTo(Map.of("201", 1L, "409 code 3001", 5L));
     }
 
     @Test

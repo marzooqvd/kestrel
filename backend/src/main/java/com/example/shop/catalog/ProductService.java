@@ -25,6 +25,7 @@ import com.example.shop.catalog.CatalogDtos.ProductSummary;
 import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
+import com.example.shop.common.exception.UniqueIndex;
 import com.example.shop.common.utils.Slugs;
 import com.example.shop.common.web.PageResponse;
 
@@ -91,14 +92,14 @@ public class ProductService {
     public AdminProduct create(ProductInput input) {
         Product product = new Product();
         apply(product, input);
-        return admin(products.saveAndFlush(product), categoryService.index());
+        return admin(save(product), categoryService.index());
     }
 
     @Transactional
     public AdminProduct update(UUID id, ProductInput input) {
         Product product = get(id);
         apply(product, input);
-        return admin(products.saveAndFlush(product), categoryService.index());
+        return admin(save(product), categoryService.index());
     }
 
     @Transactional
@@ -133,6 +134,11 @@ public class ProductService {
         product.setAttributes(new LinkedHashMap<>(input.attributes()));
         product.setActive(input.active());
         product.setLayoutOverride(input.layoutOverride() == null ? null : input.layoutOverride().validated());
+    }
+
+    private Product save(Product product) {
+        return UniqueIndex.write("ux_products_slug_active", () -> products.saveAndFlush(product),
+                () -> new AppException(ErrorCode.SLUG_TAKEN, product.getSlug()));
     }
 
     private Product get(UUID id) {

@@ -12,6 +12,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -93,6 +96,19 @@ class AuthIntegrationTest extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(1001))
                 .andExpect(jsonPath("$.errors[0].field").value("password"));
+    }
+
+    @Test
+    void simultaneousSignUpsWithOneEmailCreateOneAccountAndAnswerTheRestWithAConflict() throws Exception {
+        String email = unique("same") + "@example.com";
+        var results = concurrently(IntStream.range(0, 15).mapToObj(i -> post("/auth/register").with(request -> {
+            request.setRemoteAddr("198.51.100." + (i + 1));
+            return request;
+        }).contentType(MediaType.APPLICATION_JSON).content("""
+                {"firstName": "Same", "lastName": "Email", "email": "%s", "password": "longenough"}""".formatted(email))).toList());
+
+        assertThat(tally(results)).isEqualTo(Map.of("201", 1L, "409 code 3001", 14L));
+        assertThat(userRepository.findByEmail(email)).isPresent();
     }
 
     @Test
