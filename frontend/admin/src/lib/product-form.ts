@@ -1,4 +1,4 @@
-import { STORE_CURRENCY, type AdminProduct, type Layout, type ProductInput } from '@shop/api';
+import { STORE_CURRENCY, type AdminProduct, type Layout, type ProductInput, type ProductUpdate } from '@shop/api';
 import { amountText, parseAmount } from './money.ts';
 
 export type ProductDraft = {
@@ -69,4 +69,9 @@ export function toInput(d: ProductDraft): { input: ProductInput } | { errors: Re
 			layoutOverride: d.layoutOverride
 		}
 	};
+}
+
+export function toUpdate(d: ProductDraft, loaded: AdminProduct): { input: ProductUpdate } | { errors: Record<string, string> } {
+	const result = toInput(d);
+	return 'errors' in result ? result : { input: { ...result.input, expectedStock: loaded.stock } };
 }

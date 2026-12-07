@@ -90,6 +90,7 @@ export type ProductInput = {
 	active: boolean;
 	layoutOverride: Layout | null;
 };
+export type ProductUpdate = ProductInput & { expectedStock: number };
 export type ProductSort = 'newest' | 'price_asc' | 'price_desc' | 'name_asc';
 export type ProductQuery = PageQuery & {
 	category?: string;

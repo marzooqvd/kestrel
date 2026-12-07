@@ -55,6 +55,36 @@ const shots = [
 		}
 	},
 	{
+		name: 'product-stock-changed',
+		expectedError: 'status of 409 (Conflict)',
+		run: async (page) => {
+			await page.goto(`${base}/products/p-2`);
+			await page.getByLabel('Stock').fill('0');
+			await page.evaluate(() =>
+				fetch('/admin-api/admin/products/p-2', {
+					method: 'PUT',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ stock: 2, expectedStock: 32 })
+				})
+			);
+			await page.getByRole('button', { name: 'Save product' }).click();
+			await page.getByText('Stock changed since you opened this product').waitFor();
+		}
+	},
+	{
+		name: 'product-stock-reloaded',
+		desktopOnly: true,
+		run: async (page) => {
+			await page.getByRole('button', { name: 'Load current stock' }).click();
+			await page.getByText('Stock changed since you opened this product').waitFor({ state: 'detached' });
+			const reloaded = await page.getByLabel('Stock').inputValue();
+			if (reloaded !== '2') throw new Error(`Load current stock left ${reloaded} in the field instead of 2`);
+			await page.getByLabel('Stock').fill('0');
+			await page.getByRole('button', { name: 'Save product' }).click();
+			await page.getByText('Product saved').waitFor();
+		}
+	},
+	{
 		name: 'layout',
 		run: async (page) => {
 			await page.goto(`${base}/layout`);

@@ -249,7 +249,10 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 				return route.fulfill({ status: 204 });
 			}
 			if (method === 'PUT') {
-				const next = { ...state.products[index], ...body, updatedAt: new Date().toISOString() };
+				const { expectedStock, ...input } = body;
+				const stock = state.products[index].stock + input.stock - expectedStock;
+				if (stock < 0) return json(problem(409, 'Conflict', 'Stock would go below zero', 4008), 409);
+				const next = { ...state.products[index], ...input, stock, updatedAt: new Date().toISOString() };
 				next.layout = body.layoutOverride ?? layout;
 				next.lowStock = next.stock > 0 && next.stock <= 5;
 				state.products[index] = next;
