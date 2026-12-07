@@ -109,7 +109,7 @@ const users = [
 	user('u-manager', 'Theo', 'Lindqvist', 'manager@shop.test', 'MANAGER', 320),
 	user('u-customer', 'Casey', 'Morgan', 'customer@shop.test', 'CUSTOMER', 300),
 	user('u-4', 'Priya', 'Raman', 'priya.raman@example.com', 'CUSTOMER', 120),
-	user('u-5', 'Jonas', 'Weber', 'jonas.weber@example.com', 'CUSTOMER', 90),
+	user('u-5', 'Jonas', 'Weber', 'jonas.weber+wholesale.orders@example.com', 'CUSTOMER', 90),
 	user('u-6', 'Lucía', 'Fernández', 'lucia.f@example.com', 'CUSTOMER', 41),
 	user('u-7', 'Sam', 'Carter', 'sam.carter@example.com', 'CUSTOMER', 30, false),
 	user('u-8', 'Noor', 'Haddad', 'noor@shop.test', 'MANAGER', 12)

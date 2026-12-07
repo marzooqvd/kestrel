@@ -34,7 +34,15 @@ const shots = [
 			await page.getByText('This account has no admin access').waitFor();
 		}
 	},
-	{ name: 'overview', run: (page) => page.goto(`${base}/`) },
+	{
+		name: 'overview',
+		run: (page) => page.goto(`${base}/`),
+		check: (page) =>
+			page.evaluate(() => {
+				const wrap = [...document.querySelectorAll('table')].find((t) => t.caption?.textContent === 'Recent orders').parentElement;
+				return wrap.scrollWidth > wrap.clientWidth && `the recent orders table is ${wrap.scrollWidth - wrap.clientWidth}px wider than its card`;
+			})
+	},
 	{
 		name: 'overview-user-menu',
 		desktopOnly: true,
@@ -163,6 +171,8 @@ try {
 				await document.fonts.ready;
 			});
 			await page.waitForTimeout(250);
+			const failure = await shot.check?.(page);
+			if (failure) problems.push(`${viewportName}/${shot.name}: ${failure}`);
 			const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 			if (overflow > 0) problems.push(`${viewportName}/${shot.name}: page is ${overflow}px wider than the viewport`);
 			await page.screenshot({ path: `${outDir}${viewportName}-${shot.name}.png`, fullPage: !shot.modal });
