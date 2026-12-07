@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { payStripeCheckout } from './stripe.mjs';
+import { tagClient } from './lib.mjs';
 
 const WEB = 'http://localhost:5173';
 const ADMIN = 'http://localhost:5174';
@@ -33,7 +34,9 @@ try {
   });
   assert.equal(put.status, 200, JSON.stringify(put.data));
 
-  const admin = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const adminContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await tagClient(adminContext, '198.51.100.251');
+  const admin = await adminContext.newPage();
   await admin.goto(`${ADMIN}/login`);
   await admin.getByLabel('Email').fill('admin@shop.test');
   await admin.getByLabel('Password').fill('Admin123!');
@@ -44,7 +47,9 @@ try {
   await shot(admin, 'admin-layout');
   step('admin signs in and sees the edited global layout in the editor preview');
 
-  const web = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const webContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await tagClient(webContext, '198.51.100.252');
+  const web = await webContext.newPage();
   await web.goto(`${WEB}/login`);
   await web.getByLabel('Email').fill(email);
   await web.getByLabel('Password').fill('UiTest123!');

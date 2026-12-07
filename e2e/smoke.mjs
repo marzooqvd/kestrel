@@ -4,11 +4,13 @@ import { payStripeCheckout } from './stripe.mjs';
 
 const API = process.env.API ?? 'http://localhost:8080/api';
 const step = (msg) => console.log(`✓ ${msg}`);
+const client = `198.51.100.${1 + Math.floor(Math.random() * 250)}`;
 
 async function call(method, path, { token, body, cookie } = {}) {
   const res = await fetch(API + path, {
     method,
     headers: {
+      'x-forwarded-for': client,
       ...(body ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(cookie ? { cookie } : {}),

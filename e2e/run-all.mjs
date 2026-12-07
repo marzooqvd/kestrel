@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-const suites = ['smoke', 'ui', 'admin', 'account', 'browsers', 'races'];
+const suites = ['smoke', 'ui', 'admin', 'account', 'browsers', 'races', 'faults', 'ratelimit'];
 const rows = [];
 
 for (const suite of suites) {

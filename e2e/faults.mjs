@@ -1,39 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { adminToken, call as send, newIp, register, stripe, until } from './lib.mjs';
 import { payStripeCheckout } from './stripe.mjs';
 
-const API = process.env.API ?? 'http://localhost:8080/api';
 const PROXY = `http://localhost:${process.env.STRIPE_PROXY_PORT ?? 12111}`;
 const step = (msg) => console.log(`✓ ${msg}`);
-const client = `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
-
-const stripe = (...args) =>
-  JSON.parse(execFileSync('stripe', args, { encoding: 'utf8', env: { ...process.env, PATH: `${process.env.HOME}/.stripe/bin:${process.env.PATH}` } }));
-
-async function call(method, path, { token, body } = {}) {
-  const res = await fetch(API + path, {
-    method,
-    headers: {
-      'x-forwarded-for': client,
-      ...(body ? { 'content-type': 'application/json' } : {}),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  return { status: res.status, data: text ? JSON.parse(text) : null };
-}
-
-async function until(label, fn, timeoutMs = 90_000) {
-  const end = Date.now() + timeoutMs;
-  for (;;) {
-    const value = await fn();
-    if (value) return value;
-    if (Date.now() > end) throw new Error(`timed out waiting for ${label}`);
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-}
+const ip = newIp();
+const call = (method, path, options = {}) => send(method, path, { ip, ...options });
 
 const fault = (rule) => fetch(`${PROXY}/__faults`, { method: 'POST', body: JSON.stringify(rule) });
 const clearFaults = () => fetch(`${PROXY}/__faults`, { method: 'DELETE' });
@@ -42,10 +15,8 @@ const seen = async () => (await fetch(`${PROXY}/__seen`)).json();
 const proxyUp = await fetch(`${PROXY}/__seen`).then((r) => r.ok).catch(() => false);
 assert.ok(proxyUp, `start the Stripe proxy (node e2e/stripe-proxy.mjs) and run the API with app.stripe.api-base=${PROXY}`);
 
-const admin = (await call('POST', '/auth/login', { body: { email: 'admin@shop.test', password: 'Admin123!' } })).data.accessToken;
-const email = `faults+${Date.now()}@shop.test`;
-assert.equal((await call('POST', '/auth/register', { body: { firstName: 'Fault', lastName: 'Test', email, password: 'Faults123!' } })).status, 201);
-const token = (await call('POST', '/auth/login', { body: { email, password: 'Faults123!' } })).data.accessToken;
+const admin = await adminToken();
+const { email, token } = await register('faults', ip);
 const products = (await call('GET', '/products?inStock=true&size=100')).data.content.filter((p) => p.stock > 10);
 const browser = await chromium.launch({ channel: 'chrome' });
 
