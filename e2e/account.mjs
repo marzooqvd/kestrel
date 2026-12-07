@@ -28,7 +28,7 @@ async function deleteAccountInUi() {
   }
   await pg.getByRole('button', { name: 'Delete my account' }).click();
   await pg.getByRole('dialog').getByRole('button', { name: 'Delete account' }).click();
-  await pg.getByText('Your account is being deleted').first().waitFor();
+  await pg.getByText('Deleting your account…').first().waitFor();
 }
 
 try {

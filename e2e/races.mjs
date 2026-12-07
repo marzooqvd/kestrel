@@ -61,7 +61,7 @@ await check('admin saves a product (same stock as loaded) while checkouts reserv
   const cs = await customers(10, 'race-edit');
   await fill(cs, p, 1);
   const loaded = (await call('GET', `/admin/products/${p.id}`, { token: admin })).data;
-  const input = { ...Object.fromEntries(['slug', 'description', 'priceCents', 'currency', 'stock', 'categoryId', 'images', 'attributes', 'active', 'layoutOverride'].map((k) => [k, loaded[k]])), name: `${loaded.name} edited` };
+  const input = { ...Object.fromEntries(['slug', 'description', 'priceCents', 'currency', 'stock', 'categoryId', 'images', 'attributes', 'active', 'layoutOverride'].map((k) => [k, loaded[k]])), expectedStock: loaded.stock, name: `${loaded.name} edited` };
   const before = await Promise.all(cs.slice(0, 5).map(checkout));
   const [put, ...during] = await Promise.all([call('PUT', `/admin/products/${p.id}`, { token: admin, body: input }), ...cs.slice(5).map(checkout)]);
   no5xx([put, ...before, ...during], 'save and checkouts');
