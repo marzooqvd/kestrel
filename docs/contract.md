@@ -18,7 +18,7 @@ Money is always integer minor units (`priceCents`, `totalCents`) plus a lowercas
 
 The access token is a short-lived HS256 JWT (`sub` = user id, `role` claim, 15 min). The client keeps it in memory and sends `Authorization: Bearer <token>`.
 
-The refresh token is an opaque random string in an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie named `refresh_token` (7 days, `Secure`; browsers accept `Secure` cookies on `http://localhost`). It's stored server-side as a SHA-256 hash. Every refresh rotates it. Presenting an already-rotated token revokes the whole family (one login), which logs that session out everywhere.
+The refresh token is an opaque random string in an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie named `refresh_token` (7 days; `Secure` whenever the request reached the API over HTTPS, judged from `X-Forwarded-Proto` behind a trusted proxy, because WebKit drops `Secure` cookies on plain `http://localhost`). Every authenticated request is checked against the user's current state: a deactivated, deleted or re-roled user loses access at their next request, not when the access token expires. It's stored server-side as a SHA-256 hash. Every refresh rotates it. Presenting an already-rotated token revokes the whole family (one login), which logs that session out everywhere.
 
 On a 401 the clients call `POST /auth/refresh` once, retry the original request, and send the user to login if the refresh answers 401. Any other failure (network, 5xx) keeps the session and surfaces as an error. Tabs of one browser take a Web Lock around refresh so they never replay the same token. On page load, a client restores the session by calling refresh.
 
@@ -175,7 +175,7 @@ Every transition is guarded by the current status, so replays and out-of-order d
 | GET | `/admin/products` | `q`, `category` (id), `active`, `page`, `size`, `sort` (as public) → `Page<AdminProduct>` |
 | GET | `/admin/products/{id}` | `AdminProduct` |
 | POST | `/admin/products` | `ProductInput` → 201 `AdminProduct`. A currency other than the store currency is 400 code 4006. |
-| PUT | `/admin/products/{id}` | `ProductInput` → `AdminProduct` |
+| PUT | `/admin/products/{id}` | `ProductInput & { expectedStock: number }` → `AdminProduct`. `expectedStock` is the stock the form loaded. The save changes stock by `stock − expectedStock` atomically, so units reserved by checkouts in the meantime are kept. A change that would take stock below zero is 409 code 4008. |
 | DELETE | `/admin/products/{id}` | 204, soft delete |
 | POST | `/admin/uploads` | multipart `file` (image, ≤ 5 MB) → `{url}` under `public/products/` |
 | GET | `/admin/categories` | `Category[]` tree |
