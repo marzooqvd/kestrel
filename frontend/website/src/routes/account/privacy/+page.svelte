@@ -2,10 +2,10 @@
 	import Download from '@lucide/svelte/icons/download';
 	import type { DataRequest } from '@shop/api';
 	import { Alert, Badge, Button, Card, Modal, toast } from '@shop/ui';
+	import { goto } from '$app/navigation';
 	import { api, errorMessage } from '#lib/api.ts';
 	import { formatDate } from '#lib/orders.ts';
-	import { pollUntil } from '#lib/poll.ts';
-	import { logout } from '#lib/state.svelte.ts';
+	import { awaitDeletion, pollUntil } from '#lib/poll.ts';
 
 	let { data } = $props();
 
@@ -16,14 +16,15 @@
 
 	let requests = $derived(data.requests);
 	const exports = $derived(requests.filter((r) => r.type === 'EXPORT'));
-	const pending = $derived(requests.some(inProgress));
-	const deletionPending = $derived(requests.some((r) => r.type === 'DELETE' && inProgress(r)));
+	const exporting = $derived(exports.some(inProgress));
+	const latestDeletion = $derived(requests.find((r) => r.type === 'DELETE'));
+	const deletingId = $derived(latestDeletion && inProgress(latestDeletion) ? latestDeletion.id : null);
 	let requesting = $state(false);
 	let confirmOpen = $state(false);
-	let deleting = $state(false);
+	let requestingDeletion = $state(false);
 
 	$effect(() => {
-		if (!pending) return;
+		if (!exporting) return;
 		const controller = new AbortController();
 		pollUntil(() => api.me.dataRequests(), (list) => !list.some(inProgress), {
 			intervalMs: 3000,
@@ -36,6 +37,32 @@
 			.catch(() => {});
 		return () => controller.abort();
 	});
+
+	$effect(() => {
+		if (!deletingId) return;
+		const controller = new AbortController();
+		awaitDeletion(() => api.me.dataRequests().then((list) => (requests = list)), deletingId, {
+			intervalMs: 2000,
+			maxAttempts: 150,
+			signal: controller.signal
+		})
+			.then((status) => {
+				if (status === 'COMPLETED') return accountDeleted();
+			})
+			.catch((error) => toast.error('Could not check on your account deletion', errorMessage(error)));
+		return () => controller.abort();
+	});
+
+	async function accountDeleted() {
+		await api.logout().catch(() => {});
+		toast({
+			tone: 'success',
+			title: 'Your account has been deleted',
+			description: 'You’ve been signed out. Thanks for shopping with us.',
+			duration: 10_000
+		});
+		await goto('/');
+	}
 
 	async function requestExport() {
 		requesting = true;
@@ -50,15 +77,14 @@
 	}
 
 	async function deleteAccount() {
-		deleting = true;
+		requestingDeletion = true;
 		try {
-			await api.me.createDataRequest('DELETE');
+			requests = [await api.me.createDataRequest('DELETE'), ...requests];
 			confirmOpen = false;
-			toast.success('Your account is being deleted', 'You’ve been signed out.');
-			await logout();
 		} catch (error) {
 			toast.error('Could not request deletion', errorMessage(error));
-			deleting = false;
+		} finally {
+			requestingDeletion = false;
 		}
 	}
 </script>
@@ -73,7 +99,7 @@
 	padding="lg"
 >
 	{#snippet actions()}
-		<Button size="sm" variant="secondary" loading={requesting} disabled={exports.some(inProgress)} onclick={requestExport}>
+		<Button size="sm" variant="secondary" loading={requesting} disabled={exporting} onclick={requestExport}>
 			Request export
 		</Button>
 	{/snippet}
@@ -110,19 +136,24 @@
 			We’ll remove your name, email and photo, detach your saved cards and sign you out everywhere. Your orders stay on
 			record without your details, because we must keep them for accounting.
 		</p>
-		{#if deletionPending}
-			<Alert tone="warning">Your account deletion is in progress.</Alert>
+		{#if deletingId}
+			<Alert title="Deleting your account…">We’ll sign you out as soon as it’s done.</Alert>
 		{:else}
+			{#if latestDeletion?.status === 'FAILED'}
+				<Alert tone="danger" title="Your account wasn’t deleted">
+					Something went wrong on our side. You’re still signed in, and you can try again.
+				</Alert>
+			{/if}
 			<div><Button variant="danger" onclick={() => (confirmOpen = true)}>Delete my account</Button></div>
 		{/if}
 	</div>
 </Card>
 
 <Modal bind:open={confirmOpen} title="Delete your account?" description="This can’t be undone." size="sm">
-	<p class="confirm">You’ll be signed out straight away, and you won’t be able to sign in to this account again.</p>
+	<p class="confirm">We’ll sign you out as soon as it’s done, and you won’t be able to sign in to this account again.</p>
 	{#snippet footer()}
 		<Button variant="ghost" onclick={() => (confirmOpen = false)}>Keep my account</Button>
-		<Button variant="danger" loading={deleting} onclick={deleteAccount}>Delete account</Button>
+		<Button variant="danger" loading={requestingDeletion} onclick={deleteAccount}>Delete account</Button>
 	{/snippet}
 </Modal>
 

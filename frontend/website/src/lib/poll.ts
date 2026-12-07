@@ -1,4 +1,4 @@
-import type { OrderDetail } from '@shop/api';
+import { ApiError, type DataRequest, type OrderDetail } from '@shop/api';
 
 type PollOptions = { intervalMs?: number; maxAttempts?: number; signal?: AbortSignal };
 
@@ -19,3 +19,13 @@ export async function pollUntil<T>(
 }
 
 export const orderSettled = (order: OrderDetail) => order.status !== 'PENDING_PAYMENT';
+
+export async function awaitDeletion(load: () => Promise<DataRequest[]>, id: string, options?: PollOptions) {
+	const statusIn = (list: DataRequest[]) => list.find((r) => r.id === id)?.status;
+	try {
+		return statusIn(await pollUntil(load, (list) => ['COMPLETED', 'FAILED'].includes(statusIn(list) ?? ''), options));
+	} catch (error) {
+		if (error instanceof ApiError && error.status === 401) return 'COMPLETED';
+		throw error;
+	}
+}

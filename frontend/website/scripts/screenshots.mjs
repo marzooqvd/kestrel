@@ -129,6 +129,8 @@ try {
 		await member.page.goto(`${base}/account`);
 		await member.page.getByRole('heading', { name: 'Password' }).waitFor();
 		await capture(member.page, label, 'account');
+		const signOut = await member.page.getByRole('navigation', { name: 'Account sections' }).getByRole('button', { name: 'Sign out' }).boundingBox();
+		assert.ok(signOut.x + signOut.width <= viewport.width, `Sign out ends at ${Math.round(signOut.x + signOut.width)}px, past the ${viewport.width}px viewport`);
 		if (mobile) {
 			await member.page.getByRole('button', { name: 'Menu', exact: true }).click();
 		} else {
@@ -140,6 +142,32 @@ try {
 		await member.page.goto(`${base}/account/orders/o-1037`);
 		await member.page.getByRole('heading', { name: 'Order #1037' }).waitFor();
 		await capture(member.page, label, 'order');
+
+		let deletionSteps = [];
+		const deletion = (status) => ({ id: 'd-9', type: 'DELETE', status, downloadUrl: null, createdAt: new Date().toISOString(), completedAt: null });
+		await member.page.route('**/api/me/data-requests', (route) => {
+			if (route.request().method() === 'POST') return route.fulfill({ status: 202, json: deletion('PENDING') });
+			return route.fulfill({ json: deletionSteps.length ? [deletion(deletionSteps.length > 1 ? deletionSteps.shift() : deletionSteps[0])] : [] });
+		});
+		const requestDeletion = async (...steps) => {
+			const button = member.page.getByRole('button', { name: 'Delete my account' });
+			await button.waitFor();
+			deletionSteps = steps;
+			await button.click();
+			await member.page.getByRole('dialog').getByRole('button', { name: 'Delete account' }).click();
+		};
+		await member.page.goto(`${base}/account/privacy`);
+		await requestDeletion('PROCESSING', 'FAILED');
+		await member.page.getByText('Deleting your account…').waitFor();
+		await capture(member.page, label, 'privacy-deleting');
+		await member.page.getByText('Your account wasn’t deleted').waitFor();
+		assert.ok(await member.page.getByText('Signed in as customer@shop.test').isVisible());
+		await capture(member.page, label, 'privacy-delete-failed');
+		await requestDeletion('PROCESSING', 'COMPLETED');
+		await member.page.waitForURL(`${base}/`);
+		await member.page.getByText('Your account has been deleted').waitFor();
+		assert.ok(member.calls.some((c) => c.path === '/auth/logout'));
+		await capture(member.page, label, 'account-deleted', { fullPage: false });
 		await member.context.close();
 	}
 } catch (error) {

@@ -9,7 +9,7 @@
 	import { api } from '#lib/api.ts';
 	import { snapshot, validateLayout } from '#lib/layout-editor.ts';
 	import { parseAmount } from '#lib/money.ts';
-	import { draftFrom, toInput, type ProductDraft } from '#lib/product-form.ts';
+	import { draftFrom, toUpdate, type ProductDraft } from '#lib/product-form.ts';
 	import { relatedFor } from '#lib/preview.ts';
 	import { errorMessage, resource } from '#lib/resource.svelte.ts';
 	import { confirmLeavingWhen } from '#lib/unsaved.ts';
@@ -30,6 +30,8 @@
 	let saving = $state(false);
 	let errors = $state<Record<string, string>>({});
 	let formError = $state<string | null>(null);
+	let stockChanged = $state(false);
+	let reloadingStock = $state(false);
 	let layoutErrors = $state<string[]>([]);
 
 	let deleted = false;
@@ -79,8 +81,9 @@
 	async function save() {
 		if (!draft || !product) return;
 		formError = null;
+		stockChanged = false;
 		layoutErrors = [];
-		const result = toInput(draft);
+		const result = toUpdate(draft, product);
 		if ('errors' in result) {
 			errors = result.errors;
 			tab = 'details';
@@ -97,7 +100,10 @@
 			toast.success('Product saved', product.name);
 		} catch (e) {
 			if (!(e instanceof ApiError)) formError = errorMessage(e);
-			else if (e.problem.code === 4005) {
+			else if (e.problem.code === 4008) {
+				stockChanged = true;
+				tab = 'details';
+			} else if (e.problem.code === 4005) {
 				layoutErrors = [e.message, ...(e.problem.errors ?? []).map((f) => f.message)];
 				tab = 'layout';
 			} else {
@@ -107,6 +113,22 @@
 			}
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function reloadStock() {
+		if (!draft || !product) return;
+		reloadingStock = true;
+		try {
+			const { stock } = await api.admin.products.get(product.id);
+			product.stock = stock;
+			draft.stock = String(stock);
+			saved = snapshot({ ...JSON.parse(saved), stock: draft.stock });
+			stockChanged = false;
+		} catch (e) {
+			formError = errorMessage(e);
+		} finally {
+			reloadingStock = false;
 		}
 	}
 
@@ -157,6 +179,16 @@
 
 	{#if formError}
 		<div class="form-error"><Alert tone="danger" title="The product wasn’t saved" onclose={() => (formError = null)}>{formError}</Alert></div>
+	{/if}
+	{#if stockChanged}
+		<div class="form-error">
+			<Alert tone="warning" title="Stock changed since you opened this product" onclose={() => (stockChanged = false)}>
+				Stock went down in the meantime, so your change would take it below zero. Nothing was saved.
+				{#snippet actions()}
+					<Button size="sm" variant="secondary" loading={reloadingStock} onclick={reloadStock}>Load current stock</Button>
+				{/snippet}
+			</Alert>
+		</div>
 	{/if}
 
 	<Tabs

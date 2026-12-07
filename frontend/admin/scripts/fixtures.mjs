@@ -109,7 +109,7 @@ const users = [
 	user('u-manager', 'Theo', 'Lindqvist', 'manager@shop.test', 'MANAGER', 320),
 	user('u-customer', 'Casey', 'Morgan', 'customer@shop.test', 'CUSTOMER', 300),
 	user('u-4', 'Priya', 'Raman', 'priya.raman@example.com', 'CUSTOMER', 120),
-	user('u-5', 'Jonas', 'Weber', 'jonas.weber@example.com', 'CUSTOMER', 90),
+	user('u-5', 'Jonas', 'Weber', 'jonas.weber+wholesale.orders@example.com', 'CUSTOMER', 90),
 	user('u-6', 'Lucía', 'Fernández', 'lucia.f@example.com', 'CUSTOMER', 41),
 	user('u-7', 'Sam', 'Carter', 'sam.carter@example.com', 'CUSTOMER', 30, false),
 	user('u-8', 'Noor', 'Haddad', 'noor@shop.test', 'MANAGER', 12)
@@ -249,7 +249,10 @@ export function createFixtureApi({ slowPolls = 2 } = {}) {
 				return route.fulfill({ status: 204 });
 			}
 			if (method === 'PUT') {
-				const next = { ...state.products[index], ...body, updatedAt: new Date().toISOString() };
+				const { expectedStock, ...input } = body;
+				const stock = state.products[index].stock + input.stock - expectedStock;
+				if (stock < 0) return json(problem(409, 'Conflict', 'Stock would go below zero', 4008), 409);
+				const next = { ...state.products[index], ...input, stock, updatedAt: new Date().toISOString() };
 				next.layout = body.layoutOverride ?? layout;
 				next.lowStock = next.stock > 0 && next.stock <= 5;
 				state.products[index] = next;

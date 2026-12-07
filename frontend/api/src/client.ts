@@ -27,6 +27,7 @@ import type {
 	ProductInput,
 	ProductQuery,
 	ProductSummary,
+	ProductUpdate,
 	Refund,
 	RegisterInput,
 	SetupIntent,
@@ -203,7 +204,7 @@ export function createApiClient({ baseUrl, fetch: fetchImpl = (...args) => fetch
 				list: (query: AdminProductQuery = {}) => get<Page<AdminProduct>>('/admin/products', query),
 				get: (id: string) => get<AdminProduct>(`/admin/products/${enc(id)}`),
 				create: (input: ProductInput) => post<AdminProduct>('/admin/products', input),
-				update: (id: string, input: ProductInput) => put<AdminProduct>(`/admin/products/${enc(id)}`, input),
+				update: (id: string, input: ProductUpdate) => put<AdminProduct>(`/admin/products/${enc(id)}`, input),
 				delete: (id: string) => del(`/admin/products/${enc(id)}`)
 			},
 			upload: (file: Blob) => post<{ url: string }>('/admin/uploads', fileForm(file)),

@@ -58,7 +58,8 @@
 					{#if column.key === 'number'}
 						<a class="row-link num" href="/orders/{order.id}">#{order.number}</a>
 					{:else if column.key === 'customer'}
-						<span class="muted">{order.customerEmail}</span>
+						{@const [name, domain] = order.customerEmail.split(/(?<=@)/)}
+						<span class="muted email">{name}<wbr />{domain}</span>
 					{:else if column.key === 'status'}
 						<OrderStatusBadge status={order.status} />
 					{:else if column.key === 'total'}
@@ -133,6 +134,9 @@
 	}
 	.stock :global(.thumb) {
 		border-radius: var(--radius-sm);
+	}
+	.email {
+		overflow-wrap: anywhere;
 	}
 	.name {
 		overflow: hidden;
