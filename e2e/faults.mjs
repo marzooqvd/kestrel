@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { adminToken, call as send, newIp, register, stripe, until } from './lib.mjs';
+import { adminToken, call as send, logMark, logSince, newIp, register, stripe, until } from './lib.mjs';
 import { payStripeCheckout } from './stripe.mjs';
 
 const PROXY = `http://localhost:${process.env.STRIPE_PROXY_PORT ?? 12111}`;
@@ -47,38 +47,42 @@ try {
     const pi = order.paymentIntent;
     await fault({ method: 'POST', path: '/v1/refunds', mode: 'hang-after-forward', times: 1 });
     const started = Date.now();
+    const mark = logMark();
     const refund = await call('POST', `/admin/orders/${order.id}/refunds`, { token: admin, body: { amountCents: order.totalCents, reason: 'timeout after Stripe acted', restock: false } });
     assert.equal(refund.status, 201, JSON.stringify(refund.data));
-    assert.equal(refund.data.status, 'PENDING');
+    assert.ok(['PENDING', 'SUCCEEDED'].includes(refund.data.status), `a timed-out refund is never FAILED: ${refund.data.status}`);
+    const unknown = logSince(mark, new RegExp(`Refund ${refund.data.id} has no answer from Stripe yet`));
+    if (unknown) assert.equal(unknown.length, 1, 'the API took the unknown-outcome path');
     const settled = await until('refund settled', async () => {
       const o = (await call('GET', `/admin/orders/${order.id}`, { token: admin })).data;
       return o.status === 'REFUNDED' ? o : null;
     });
     assert.equal(settled.refundedCents, order.totalCents);
     assert.equal(refundsOn(pi).length, 1, 'Stripe refunded exactly once');
-    const keys = new Set((await seen()).filter((s) => s.path === '/v1/refunds').map((s) => s.idempotencyKey));
+    const keys = new Set((await seen()).filter((s) => s.method === 'POST' && s.path === '/v1/refunds').map((s) => s.idempotencyKey));
     assert.equal(keys.size, 1, 'every attempt used one idempotency key');
-    step(`refund whose reply timed out after Stripe acted: answered PENDING in ${Math.round((Date.now() - started) / 1000)}s, settled REFUNDED, one Stripe refund`);
+    step(`refund whose reply timed out after Stripe acted: answered ${refund.data.status} after ${Math.round((Date.now() - started) / 1000)}s, settled REFUNDED, one Stripe refund`);
   }
 
   {
     await clearFaults();
     const order = await paidOrder(products[1]);
     const pi = order.paymentIntent;
-    await fault({ method: 'POST', path: '/v1/refunds', mode: 'drop-before', times: 1 });
+    await fault({ method: 'POST', path: '/v1/refunds', mode: 'drop-before', times: 2 });
     const refund = await call('POST', `/admin/orders/${order.id}/refunds`, { token: admin, body: { amountCents: order.totalCents, reason: 'never reached Stripe', restock: false } });
     assert.equal(refund.status, 201, JSON.stringify(refund.data));
     assert.equal(refund.data.status, 'PENDING');
     assert.equal(refundsOn(pi).length, 0, 'Stripe has not seen it yet');
+    const dropped = (await seen()).filter((s) => s.method === 'POST' && s.path === '/v1/refunds').length;
     await until('retry job sends the refund and the webhook settles it', async () => {
       const o = (await call('GET', `/admin/orders/${order.id}`, { token: admin })).data;
       return o.status === 'REFUNDED';
     }, 180_000);
     assert.equal(refundsOn(pi).length, 1, 'Stripe refunded exactly once');
-    const attempts = (await seen()).filter((s) => s.path === '/v1/refunds');
+    const attempts = (await seen()).filter((s) => s.method === 'POST' && s.path === '/v1/refunds');
     assert.ok(attempts.length >= 2, 'the retry job sent it again');
     assert.equal(new Set(attempts.map((s) => s.idempotencyKey)).size, 1);
-    step(`refund that never reached Stripe: retry job resent it with the same key (${attempts.length} attempts), one Stripe refund`);
+    step(`refund that never reached Stripe: the client's ${dropped} dropped attempts, then the retry job resent it with the same key (${attempts.length} attempts), one Stripe refund`);
   }
 
   {

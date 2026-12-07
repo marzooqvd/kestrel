@@ -5,7 +5,8 @@ export async function payStripeCheckout(pg, email, { savedCard = false } = {}) {
   const emailInput = form.locator('#linkAuthentication-emailInput, #paymentForm-emailInput');
   if (!(await emailInput.inputValue())) await emailInput.fill(email);
 
-  await form.locator('#shippingAddress-countryInput').selectOption('US');
+  const country = form.locator('#shippingAddress-countryInput');
+  if (await country.isEnabled()) await country.selectOption('US');
   await form.locator('select[name="administrativeArea"]').selectOption('CA');
   await form.locator('#shippingAddress-addressLine1Input').fill('1 Market St');
   await form.locator('#shippingAddress-localityInput').fill('San Francisco');

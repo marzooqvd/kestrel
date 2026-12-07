@@ -69,17 +69,35 @@ cd backend && JAVA_HOME=/opt/homebrew/opt/openjdk@25 ./mvnw test   # integration
 cd frontend && pnpm -r check && pnpm -r test   # svelte-check and vitest
 ```
 
+The end-to-end suites run against the whole stack from "Run it". The fault suite also needs the Stripe fault proxy in front of the API:
+
 ```sh
-cd e2e && pnpm install
-node smoke.mjs   # API run: auth, catalog, cart, a real Stripe sandbox payment, webhook-settled refunds
-node ui.mjs      # both apps: admin layout change shows on the storefront, UI checkout, dashboard refund
+node e2e/stripe-proxy.mjs                                    # terminal 4: pass-through proxy to api.stripe.com on :12111
+STRIPE_API_BASE=http://localhost:12111 STRIPE_READ_TIMEOUT=5s \
+  JAVA_HOME=/opt/homebrew/opt/openjdk@25 ./mvnw spring-boot:run   # in backend/, instead of step 4
 ```
+
+```sh
+cd e2e && pnpm install && npx playwright install webkit
+node run-all.mjs   # every suite below, then a summary table
+```
+
+| Suite | What it proves against the live stack |
+| --- | --- |
+| `smoke.mjs` | Auth and token rotation, catalog filters, cart, a real Stripe sandbox payment, webhook-settled refunds that restock, stock reservation |
+| `ui.mjs` | Admin layout change on the storefront, a session surviving reload, saving a card and paying with it, a dashboard refund |
+| `admin.mjs` | Categories, products with images in S3, per-product layouts, manager limits, staff users, deactivation ending sessions at once, shipping |
+| `account.mjs` | Avatars, password change, card removal in Stripe, data export, account deletion through a storage outage |
+| `browsers.mjs` | Two tabs refreshing together, WebKit (Safari engine), phone and tablet layouts, the unreachable-API page |
+| `races.mjs` | Last-unit checkouts, admin edits during checkouts, concurrent refunds, duplicate webhooks, sign-up collisions, a 40-customer busy day |
+| `faults.mjs` | Stripe timeouts and dropped connections on refunds, a rejected refund, a second payment refunded automatically, session expiry |
+| `ratelimit.mjs` | Login lockout, per-IP and per-user limits, `Retry-After`, exempt webhook and health checks |
+
+The browser suites drive installed Google Chrome, because Stripe's hosted page never finishes loading in Playwright's bundled headless shell. Each simulated client sends its own `X-Forwarded-For`, which the API trusts only from loopback and private addresses. Each run adds test users and orders to the database, and `account.mjs` stops LocalStack for a few seconds.
 
 ```sh
 node scripts/comments.mjs   # lists any code comment and exits 1; the codebase keeps none
 ```
-
-Both e2e runs need the whole stack from "Run it". They drive installed Google Chrome, because Stripe's hosted page never finishes loading in Playwright's bundled headless shell.
 
 ## How payments flow
 

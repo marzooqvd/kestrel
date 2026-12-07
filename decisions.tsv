@@ -27,3 +27,8 @@ ts	phase	decision	why	evidence	result
 2026-12-06T23:09:24Z	comments	stripped all 458 remaining comments with the tool	deterministic and rerunnable; finder now reports 0	fcf928b	check, build, all unit tests green after strip
 2026-12-06T23:09:24Z	infra	ran flyway repair on the dev database	stripping SQL comments changed the applied migration's checksum; schema unchanged	flyway validate ok	done
 2026-12-06T23:09:24Z	e2e	smoke now proves checkout reserves stock and cancel releases it	new behavior needed live proof	e2e/smoke.mjs	SMOKE PASSED, UI E2E PASSED
+2026-12-06T23:35:38Z	cards	saved cards now carry billing details and allow_redisplay=always	Checkout skipped cards without billing name, email and address; proved by session variants	1d00644	UI E2E pays with the saved card
+2026-12-06T23:50:00Z	refunds	refunds can return items to stock on Stripe confirmation, once per order, staff opt-in ticked by default	user saw a fully refunded order keep its 12 units out of stock	f812c95	124 backend tests; SMOKE and UI E2E assert stock returns
+2026-12-07T01:27:21Z	e2e	live suites for admin, account, browsers, races, faults, rate limits; Stripe fault proxy	user asked for e2e proof of every path and busy-day races	e2e/run-all.mjs	57 checks across 8 suites PASSED
+2026-12-07T01:27:22Z	races	fixed lost stock update on product save, sign-up and slug 500s, concurrent cancel 502s, WebKit Secure cookie, stale staff tokens	found by the live race and browser suites	ae095fc	races and browsers PASSED
+2026-12-07T01:27:22Z	faults	fault test drops two attempts per refund call	JDK HttpURLConnection retries a POST once on a dropped connection with the same idempotency key	e2e/faults.mjs	FAULTS PASSED
