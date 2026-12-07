@@ -155,10 +155,21 @@ public class StripePaymentGateway implements PaymentGateway {
 
     @Override
     public boolean expireCheckoutSession(String sessionId) {
-        return call("expire checkout session", () -> switch (stripe.v1().checkout().sessions().retrieve(sessionId).getStatus()) {
-            case "complete" -> false;
-            case "open" -> stripe.v1().checkout().sessions().expire(sessionId) != null;
-            default -> true;
+        var sessions = stripe.v1().checkout().sessions();
+        return call("expire checkout session", () -> {
+            String status = sessions.retrieve(sessionId).getStatus();
+            if ("open".equals(status)) {
+                try {
+                    sessions.expire(sessionId);
+                    return true;
+                } catch (InvalidRequestException refused) {
+                    status = sessions.retrieve(sessionId).getStatus();
+                    if ("open".equals(status)) {
+                        throw refused;
+                    }
+                }
+            }
+            return !"complete".equals(status);
         });
     }
 
