@@ -4,7 +4,12 @@
   "type": "module",
   "scripts": {
     "smoke": "node smoke.mjs",
-    "ui": "node ui.mjs"
+    "ui": "node ui.mjs",
+    "admin": "node admin.mjs",
+    "account": "node account.mjs",
+    "browsers": "node browsers.mjs",
+    "races": "node races.mjs",
+    "all": "node run-all.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2"
