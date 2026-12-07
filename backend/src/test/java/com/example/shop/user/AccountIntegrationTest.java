@@ -89,6 +89,20 @@ class AccountIntegrationTest extends IntegrationTest {
         return request;
     }
 
+    private void awaitErased(Login login, String requestId) throws Exception {
+        for (int attempt = 0; attempt < 100; attempt++) {
+            DataRequest.Status state = dataRequests.list(login.userId()).stream()
+                    .filter(r -> r.id().toString().equals(requestId)).findFirst().orElseThrow().status();
+            if (state == DataRequest.Status.COMPLETED || state == DataRequest.Status.FAILED) {
+                assertThat(state).isEqualTo(DataRequest.Status.COMPLETED);
+                mvc.perform(login.auth(get("/me"))).andExpect(status().isUnauthorized());
+                return;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Erasure " + requestId + " did not finish");
+    }
+
     private String uploadAvatar(Login login) throws Exception {
         return JsonPath.read(json(mvc.perform(login.auth(multipart(HttpMethod.PUT, "/me/avatar")
                 .file(new MockMultipartFile("file", "me.png", "image/png", PNG)))).andExpect(status().isOk()).andReturn()),
@@ -212,7 +226,7 @@ class AccountIntegrationTest extends IntegrationTest {
         }
         mvc.perform(customer.auth(get("/me"))).andExpect(jsonPath("$.avatarUrl").value(first));
 
-        awaitCompleted(customer, createDataRequest(customer, "DELETE"));
+        awaitErased(customer, createDataRequest(customer, "DELETE"));
 
         assertThat(fetch(first).statusCode()).isEqualTo(404);
         assertThat(storage.keysUnder("public/avatars/" + customer.userId() + "/")).isEmpty();
@@ -231,7 +245,7 @@ class AccountIntegrationTest extends IntegrationTest {
         login(customer.email(), PASSWORD);
 
         doCallRealMethod().when(storage).delete(anyString());
-        awaitCompleted(customer, createDataRequest(customer, "DELETE"));
+        awaitErased(customer, createDataRequest(customer, "DELETE"));
         assertThat(fetch(avatarUrl).statusCode()).isEqualTo(404);
         assertThat(fetch(exportUrl).statusCode()).isEqualTo(404);
         mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -248,7 +262,7 @@ class AccountIntegrationTest extends IntegrationTest {
         String exportUrl = JsonPath.read(awaitCompleted(customer, createDataRequest(customer, "EXPORT")), "$.downloadUrl");
         assertThat(fetch(exportUrl).statusCode()).isEqualTo(200);
 
-        awaitCompleted(customer, createDataRequest(customer, "DELETE"));
+        awaitErased(customer, createDataRequest(customer, "DELETE"));
         assertThat(fetch(exportUrl).statusCode()).as("earlier export deleted").isEqualTo(404);
         assertThat(fetch(avatarUrl).statusCode()).as("avatar deleted").isEqualTo(404);
 

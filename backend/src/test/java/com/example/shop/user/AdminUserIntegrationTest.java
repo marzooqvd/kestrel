@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.example.shop.IntegrationTest;
 
@@ -66,5 +67,34 @@ class AdminUserIntegrationTest extends IntegrationTest {
         mvc.perform(admin.auth(patch("/admin/users/{id}", admin.userId())).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"active\": false}"))
                 .andExpect(status().isConflict());
+    }
+
+    private ResultActions changeUser(Login user, String body) throws Exception {
+        return mvc.perform(admin.auth(patch("/admin/users/{id}", user.userId())).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void staffLoseAccessAtTheirNextRequestOnceDeactivatedDemotedOrDeleted() throws Exception {
+        Login manager = signUp(UserRole.MANAGER);
+        Login otherAdmin = signUp(UserRole.ADMIN);
+        Login customer = signUp(UserRole.CUSTOMER);
+        mvc.perform(manager.auth(get("/admin/products"))).andExpect(status().isOk());
+        mvc.perform(otherAdmin.auth(get("/admin/users"))).andExpect(status().isOk());
+
+        changeUser(manager, "{\"active\": false}");
+        mvc.perform(manager.auth(get("/admin/products"))).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2002));
+        mvc.perform(manager.auth(get("/me"))).andExpect(status().isUnauthorized());
+
+        changeUser(otherAdmin, "{\"role\": \"MANAGER\"}");
+        mvc.perform(otherAdmin.auth(get("/admin/users"))).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(2003));
+        mvc.perform(otherAdmin.auth(get("/admin/products"))).andExpect(status().isOk());
+
+        changeUser(customer, "{\"role\": \"MANAGER\"}");
+        mvc.perform(customer.auth(get("/admin/products"))).andExpect(status().isOk());
+        User deleted = userRepository.findById(customer.userId()).orElseThrow();
+        deleted.anonymize();
+        userRepository.save(deleted);
+        mvc.perform(customer.auth(get("/admin/products"))).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2002));
     }
 }
