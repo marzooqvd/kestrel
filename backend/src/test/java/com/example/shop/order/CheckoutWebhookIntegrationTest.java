@@ -74,8 +74,9 @@ class CheckoutWebhookIntegrationTest extends IntegrationTest {
 
         Product lamp = newProduct(3_000, 3);
         addToCart(customer, lamp, 3);
-        lamp.setStock(1);
-        productRepository.save(lamp);
+        Login rival = signUp(UserRole.CUSTOMER);
+        addToCart(rival, lamp, 2);
+        checkout(rival);
         mvc.perform(customer.auth(post("/checkout"))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(5001));
     }
 

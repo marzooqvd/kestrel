@@ -12,6 +12,7 @@ import org.hibernate.query.criteria.HibernateCriteriaBuilder;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ import com.example.shop.catalog.CatalogDtos.ProductSummary;
 import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
+import com.example.shop.common.exception.UniqueIndex;
 import com.example.shop.common.utils.Slugs;
 import com.example.shop.common.web.PageResponse;
 
@@ -42,6 +44,7 @@ public class ProductService {
     private final CategoryService categoryService;
     private final LayoutService layoutService;
     private final AppProperties props;
+    private final JdbcClient jdbc;
 
     private record Filter(Set<UUID> categoryIds, String q, Long minPrice, Long maxPrice, Boolean inStock, Boolean active) {
     }
@@ -91,14 +94,19 @@ public class ProductService {
     public AdminProduct create(ProductInput input) {
         Product product = new Product();
         apply(product, input);
-        return admin(products.saveAndFlush(product), categoryService.index());
+        product.setStock(input.stock());
+        return admin(save(product), categoryService.index());
     }
 
     @Transactional
     public AdminProduct update(UUID id, ProductInput input) {
         Product product = get(id);
         apply(product, input);
-        return admin(products.saveAndFlush(product), categoryService.index());
+        int delta = input.stock() - input.expectedStock();
+        product.setStock(jdbc.sql("UPDATE products SET stock = stock + ?, updated_at = now() WHERE id = ? AND stock + ? >= 0 RETURNING stock")
+                .params(delta, id, delta).query(Integer.class).optional()
+                .orElseThrow(() -> new AppException(ErrorCode.STOCK_BELOW_ZERO)));
+        return admin(save(product), categoryService.index());
     }
 
     @Transactional
@@ -127,12 +135,16 @@ public class ProductService {
         product.setDescription(input.description());
         product.setPriceCents(input.priceCents());
         product.setCurrency(input.currency());
-        product.setStock(input.stock());
         product.setCategoryId(input.categoryId());
         product.setImages(new ArrayList<>(input.images()));
         product.setAttributes(new LinkedHashMap<>(input.attributes()));
         product.setActive(input.active());
         product.setLayoutOverride(input.layoutOverride() == null ? null : input.layoutOverride().validated());
+    }
+
+    private Product save(Product product) {
+        return UniqueIndex.write("ux_products_slug_active", () -> products.saveAndFlush(product),
+                () -> new AppException(ErrorCode.SLUG_TAKEN, product.getSlug()));
     }
 
     private Product get(UUID id) {

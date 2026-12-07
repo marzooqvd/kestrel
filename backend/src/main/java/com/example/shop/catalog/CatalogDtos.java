@@ -59,11 +59,14 @@ public final class CatalogDtos {
             @NotNull @PositiveOrZero Long priceCents,
             @NotNull @Pattern(regexp = "[a-z]{3}") String currency,
             @NotNull @PositiveOrZero Integer stock,
+            @NotNull(groups = ProductInput.Update.class) @PositiveOrZero Integer expectedStock,
             @NotNull UUID categoryId,
             @NotNull List<@NotBlank @Size(max = 1024) String> images,
             @NotNull Map<String, String> attributes,
             @NotNull Boolean active,
             Layout layoutOverride) {
+        public interface Update {
+        }
     }
 
     public record ProductQuery(

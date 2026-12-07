@@ -17,6 +17,7 @@ import com.example.shop.catalog.CatalogDtos.CategoryInput;
 import com.example.shop.catalog.CatalogDtos.CategoryResponse;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
+import com.example.shop.common.exception.UniqueIndex;
 import com.example.shop.common.utils.Slugs;
 
 import lombok.RequiredArgsConstructor;
@@ -61,7 +62,7 @@ public class CategoryService {
     public CategoryResponse create(CategoryInput input) {
         Category category = new Category();
         apply(category, input);
-        return response(categories.save(category), 0, List.of());
+        return response(save(category), 0, List.of());
     }
 
     @Transactional
@@ -71,6 +72,7 @@ public class CategoryService {
             throw new AppException(ErrorCode.INVALID_PARENT_CATEGORY);
         }
         apply(category, input);
+        save(category);
         return tree(true).stream()
                 .flatMap(c -> Stream.concat(Stream.of(c), c.children().stream()))
                 .filter(c -> c.id().equals(id))
@@ -105,6 +107,11 @@ public class CategoryService {
         category.setParentId(input.parentId());
         category.setImageUrl(input.imageUrl());
         category.setPosition(input.position() == null ? 0 : input.position());
+    }
+
+    private Category save(Category category) {
+        return UniqueIndex.write("ux_categories_slug_active", () -> categories.saveAndFlush(category),
+                () -> new AppException(ErrorCode.SLUG_TAKEN, category.getSlug()));
     }
 
     private Category get(UUID id) {

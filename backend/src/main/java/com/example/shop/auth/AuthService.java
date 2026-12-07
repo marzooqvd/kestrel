@@ -29,6 +29,7 @@ import com.example.shop.auth.AuthDtos.RegisterRequest;
 import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
+import com.example.shop.common.exception.UniqueIndex;
 import com.example.shop.common.ratelimit.RateLimit;
 import com.example.shop.common.ratelimit.RateLimiter;
 import com.example.shop.common.utils.EmailUtils;
@@ -64,8 +65,9 @@ public class AuthService {
         if (users.existsByEmail(request.email())) {
             throw new AppException(ErrorCode.EMAIL_ALREADY_REGISTERED);
         }
-        User user = users.save(User.of(request.firstName().trim(), request.lastName().trim(), request.email(),
-                passwordEncoder.encode(request.password()), UserRole.CUSTOMER));
+        User user = UniqueIndex.write("ux_users_email_active", () -> users.saveAndFlush(User.of(request.firstName().trim(),
+                request.lastName().trim(), request.email(), passwordEncoder.encode(request.password()), UserRole.CUSTOMER)),
+                () -> new AppException(ErrorCode.EMAIL_ALREADY_REGISTERED));
         return startSession(user, UUID.randomUUID(), null);
     }
 

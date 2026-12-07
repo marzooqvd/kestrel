@@ -10,11 +10,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.RequestBuilder;
 
 import com.example.shop.IntegrationTest;
 import com.example.shop.user.UserRole;
@@ -44,6 +49,10 @@ class CatalogIntegrationTest extends IntegrationTest {
                 {"name": "%s", "description": "%s", "priceCents": %d, "currency": "usd", "stock": %d,
                  "categoryId": "%s", "images": ["https://img.test/%s.jpg"], "attributes": {"color": "red"},
                  "active": %s, "layoutOverride": null}""".formatted(name, description, price, stock, categoryId, name, active);
+    }
+
+    static String withExpectedStock(String productJson, int expectedStock) {
+        return "{\"expectedStock\": " + expectedStock + "," + productJson.strip().substring(1);
     }
 
     String product(String name, long price, int stock, String categoryId, boolean active, String description) throws Exception {
@@ -193,6 +202,70 @@ class CatalogIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void simultaneousCreatesWithOneSlugKeepOneAndAnswerTheRestWithAConflict() throws Exception {
+        String categoryName = unique("Garden");
+        var categories = concurrently(IntStream.range(0, 8).mapToObj(i -> manager.auth(post("/admin/categories"))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name": "%s", "parentId": null}""".formatted(categoryName))).toList());
+        assertThat(tally(categories)).isEqualTo(Map.of("201", 1L, "409 code 4001", 7L));
+
+        Cat top = category(unique("Sheds"), null, 0);
+        String productName = unique("Rake");
+        var products = concurrently(IntStream.range(0, 8).mapToObj(i -> manager.auth(post("/admin/products"))
+                .contentType(MediaType.APPLICATION_JSON).content(productJson(productName, 900, 3, top.id(), true, "Rakes"))).toList());
+        assertThat(tally(products)).isEqualTo(Map.of("201", 1L, "409 code 4001", 7L));
+    }
+
+    @Test
+    void savingAProductKeepsTheUnitsCheckoutsReservedWhileTheFormWasOpen() throws Exception {
+        Cat top = category(unique("Pantry"), null, 0);
+        String name = unique("Jar");
+        String slug = product(name, 1_000, 20, top.id(), true, "Holds");
+        String id = JsonPath.read(json(mvc.perform(manager.auth(get("/admin/products")).param("q", name)).andReturn()), "$.content[0].id");
+        Product jar = productRepository.findById(UUID.fromString(id)).orElseThrow();
+        List<Login> customers = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            Login customer = signUp(UserRole.CUSTOMER);
+            addToCart(customer, jar, 1);
+            customers.add(customer);
+        }
+        for (Login customer : customers.subList(0, 3)) {
+            checkout(customer);
+        }
+
+        List<RequestBuilder> busy = new ArrayList<>(customers.subList(3, 6).stream().map(c -> c.auth(post("/checkout"))).toList());
+        busy.add(manager.auth(put("/admin/products/{id}", id)).contentType(MediaType.APPLICATION_JSON)
+                .content(withExpectedStock(productJson(name, 1_200, 25, top.id(), true, "Holds more"), 20)));
+        assertThat(tally(concurrently(busy))).isEqualTo(Map.of("200", 4L));
+
+        mvc.perform(get("/products/{slug}", slug)).andExpect(jsonPath("$.stock").value(20 - 6 + 5))
+                .andExpect(jsonPath("$.priceCents").value(1_200));
+    }
+
+    @Test
+    void aSaveThatWouldTakeStockBelowZeroIsAConflictAndChangesNothing() throws Exception {
+        Cat top = category(unique("Cellar"), null, 0);
+        String name = unique("Crate");
+        String slug = product(name, 1_000, 4, top.id(), true, "Stacks");
+        String id = JsonPath.read(json(mvc.perform(manager.auth(get("/admin/products")).param("q", name)).andReturn()), "$.content[0].id");
+        Login buyer = signUp(UserRole.CUSTOMER);
+        addToCart(buyer, productRepository.findById(UUID.fromString(id)).orElseThrow(), 3);
+        checkout(buyer);
+
+        mvc.perform(manager.auth(put("/admin/products/{id}", id)).contentType(MediaType.APPLICATION_JSON)
+                .content(withExpectedStock(productJson(name, 900, 0, top.id(), true, "Stacks"), 4)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(4008));
+        mvc.perform(manager.auth(put("/admin/products/{id}", id)).contentType(MediaType.APPLICATION_JSON)
+                .content(productJson(name, 900, 0, top.id(), true, "Stacks")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("expectedStock"));
+        mvc.perform(get("/products/{slug}", slug)).andExpect(jsonPath("$.stock").value(1)).andExpect(jsonPath("$.priceCents").value(1_000));
+
+        mvc.perform(manager.auth(put("/admin/products/{id}", id)).contentType(MediaType.APPLICATION_JSON)
+                .content(withExpectedStock(productJson(name, 900, 3, top.id(), true, "Stacks"), 4)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.stock").value(0)).andExpect(jsonPath("$.priceCents").value(900));
+    }
+
+    @Test
     void lowStockMeansOneToFiveLeft() throws Exception {
         for (int stock : new int[] { 0, 1, 5, 6 }) {
             mvc.perform(get("/products/{slug}", newProduct(1_000, stock).getSlug()))
@@ -211,7 +284,7 @@ class CatalogIntegrationTest extends IntegrationTest {
         String slug = product(unique("Yoyo"), 500, 2, top.id(), true, "Spins");
         String id = JsonPath.read(json(mvc.perform(get("/products/{slug}", slug)).andReturn()), "$.id");
         mvc.perform(manager.auth(put("/admin/products/{id}", id)).contentType(MediaType.APPLICATION_JSON)
-                .content(productJson(unique("Yoyo"), 500, 2, top.id(), true, "Spins").replace("\"usd\"", "\"gbp\"")))
+                .content(withExpectedStock(productJson(unique("Yoyo"), 500, 2, top.id(), true, "Spins").replace("\"usd\"", "\"gbp\""), 2)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(4006));
         mvc.perform(get("/products/{slug}", slug)).andExpect(jsonPath("$.currency").value("usd"));
     }

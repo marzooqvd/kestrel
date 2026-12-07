@@ -12,11 +12,19 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +48,7 @@ class StripePaymentGatewayTest {
     }
 
     private final Map<String, Reply> replies = new ConcurrentHashMap<>();
+    private final Map<String, Queue<Reply>> queuedReplies = new ConcurrentHashMap<>();
     private final List<Received> received = new CopyOnWriteArrayList<>();
     private final CountDownLatch testEnded = new CountDownLatch(1);
     private HttpServer stripe;
@@ -49,6 +58,7 @@ class StripePaymentGatewayTest {
     void startFakeStripe() throws IOException {
         stripe = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         stripe.createContext("/", this::answer);
+        stripe.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         stripe.start();
         gateway = gateway(fakeStripeBase(), Duration.ofSeconds(5));
     }
@@ -64,7 +74,11 @@ class StripePaymentGatewayTest {
         received.add(new Received(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
                 exchange.getRequestHeaders().getFirst("Idempotency-Key"),
                 new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
-        Reply reply = replies.getOrDefault(key, new Reply(500, error("api_error", null)));
+        send(exchange, Optional.ofNullable(queuedReplies.get(key)).map(Queue::poll)
+                .orElseGet(() -> replies.getOrDefault(key, new Reply(500, error("api_error", null)))));
+    }
+
+    private static void send(HttpExchange exchange, Reply reply) throws IOException {
         byte[] body = reply.json().getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(reply.status(), body.length);
@@ -184,6 +198,54 @@ class StripePaymentGatewayTest {
         replies.put("GET /v1/payment_methods/pm_1", new Reply(400, error("invalid_request_error", "parameter_invalid_empty")));
 
         assertThatThrownBy(() -> gateway.detachCard("cus_1", "pm_1"))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_PROVIDER_ERROR));
+    }
+
+    private static Reply session(String status) {
+        return new Reply(200, """
+                {"id": "cs_1", "object": "checkout.session", "status": "%s"}""".formatted(status));
+    }
+
+    @Test
+    void simultaneousExpiriesOfOneOpenSessionAllReportItClosed() throws Exception {
+        AtomicReference<String> status = new AtomicReference<>("open");
+        CountDownLatch everyoneReadIt = new CountDownLatch(3);
+        stripe.removeContext("/");
+        stripe.createContext("/", exchange -> {
+            if (exchange.getRequestMethod().equals("GET")) {
+                Reply read = session(status.get());
+                everyoneReadIt.countDown();
+                try {
+                    everyoneReadIt.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                send(exchange, read);
+            } else {
+                send(exchange, status.compareAndSet("open", "expired") ? session("expired")
+                        : new Reply(400, error("invalid_request_error", null)));
+            }
+        });
+
+        try (ExecutorService admins = Executors.newFixedThreadPool(3)) {
+            List<Future<Boolean>> cancels = IntStream.range(0, 3).mapToObj(i -> admins.submit(() -> gateway.expireCheckoutSession("cs_1")))
+                    .toList();
+            for (Future<Boolean> cancel : cancels) {
+                assertThat(cancel.get(10, TimeUnit.SECONDS)).isTrue();
+            }
+        }
+        assertThat(status.get()).isEqualTo("expired");
+    }
+
+    @Test
+    void aSessionThatStripeRefusesToExpireIsReadAgain() {
+        replies.put("POST /v1/checkout/sessions/cs_1/expire", new Reply(400, error("invalid_request_error", null)));
+
+        queuedReplies.put("GET /v1/checkout/sessions/cs_1", new ConcurrentLinkedQueue<>(List.of(session("open"), session("complete"))));
+        assertThat(gateway.expireCheckoutSession("cs_1")).isFalse();
+
+        queuedReplies.put("GET /v1/checkout/sessions/cs_1", new ConcurrentLinkedQueue<>(List.of(session("open"), session("open"))));
+        assertThatThrownBy(() -> gateway.expireCheckoutSession("cs_1"))
                 .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_PROVIDER_ERROR));
     }
 }

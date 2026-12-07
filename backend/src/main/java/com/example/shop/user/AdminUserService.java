@@ -17,6 +17,7 @@ import com.example.shop.auth.RefreshTokenRepository;
 import com.example.shop.common.config.AppProperties;
 import com.example.shop.common.exception.AppException;
 import com.example.shop.common.exception.ErrorCode;
+import com.example.shop.common.exception.UniqueIndex;
 import com.example.shop.common.web.PageResponse;
 
 import jakarta.persistence.criteria.Predicate;
@@ -70,8 +71,9 @@ public class AdminUserService {
         if (users.existsByEmail(request.email())) {
             throw new AppException(ErrorCode.EMAIL_ALREADY_REGISTERED);
         }
-        User user = users.saveAndFlush(User.of(request.firstName().trim(), request.lastName().trim(), request.email(),
-                passwordEncoder.encode(request.password()), request.role()));
+        User user = UniqueIndex.write("ux_users_email_active", () -> users.saveAndFlush(User.of(request.firstName().trim(),
+                request.lastName().trim(), request.email(), passwordEncoder.encode(request.password()), request.role())),
+                () -> new AppException(ErrorCode.EMAIL_ALREADY_REGISTERED));
         return UserResponse.of(user, props.s3());
     }
 
