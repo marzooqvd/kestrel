@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +26,7 @@ import com.example.shop.common.web.PageResponse;
 import com.example.shop.storage.StorageService;
 
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -53,7 +55,8 @@ public class AdminCatalogController {
     }
 
     @PutMapping("/products/{id}")
-    public AdminProduct updateProduct(@PathVariable UUID id, @Valid @RequestBody ProductInput input) {
+    public AdminProduct updateProduct(@PathVariable UUID id,
+            @Validated({ Default.class, ProductInput.Update.class }) @RequestBody ProductInput input) {
         return productService.update(id, input);
     }
 

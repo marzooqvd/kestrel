@@ -33,6 +33,7 @@ public enum ErrorCode {
     CATEGORY_NOT_EMPTY(4004, HttpStatus.CONFLICT, "Category still has products or subcategories"),
     INVALID_LAYOUT(4005, HttpStatus.BAD_REQUEST, "Invalid layout: %s"),
     CURRENCY_NOT_SUPPORTED(4006, HttpStatus.BAD_REQUEST, "Prices must be in the store currency, %s"),
+    STOCK_BELOW_ZERO(4008, HttpStatus.CONFLICT, "This change would take stock below zero"),
 
     INSUFFICIENT_STOCK(5001, HttpStatus.CONFLICT, "Only %d of %s left in stock"),
 

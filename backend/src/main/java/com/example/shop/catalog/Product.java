@@ -38,6 +38,7 @@ public class Product extends BaseEntity {
     @Column(length = 3)
     private String currency;
 
+    @Column(updatable = false)
     private int stock;
 
     @JdbcTypeCode(SqlTypes.JSON)
